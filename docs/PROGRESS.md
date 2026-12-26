@@ -2,8 +2,8 @@
 
 ## Current Status
 - **Active Branch:** `rebuild-v1`
-- **Completed:** M0, M1, M2, M3 (Patients), M4 (Appointments), M5 (POS / Checkout & Invoices)
-- **Next:** M6 (Packages & Memberships), M7 (Inventory), M8 (Reports & Staff/Settings)
+- **Completed:** M0, M1 (App Shell), M2 (Dashboard), M3 (Patients), M4 (Appointments), M5 (POS & Invoices), M6 (Packages & Staff), M7 (Inventory & Services), M8 (Reports & Settings)
+- **Next:** Supabase backend integration (swap `src/services/mock/*` for Supabase queries)
 
 ---
 
@@ -22,6 +22,13 @@
 - **Done:** `AppointmentsPage` with List & Calendar (`Day` 10:00–20:00, `Week`, `Month`), provider & status filters, inline Notes modal, and New Appointment modal (`Existing Patient` vs `New Patient` toggle, custom `DatePicker`, no `room` field).
 
 ### M5 — POS / Checkout & Invoices Directory
-- **Done:**
-  - Implemented `mockPosService` (`listAll`, `listTodayTransactions`, `createCheckout`).
-  - Built `PosPage` (`/pos`) with **New Checkout (POS)** (catalog filter, cart, discount, staff commission tag, split payments across Cash/ABA/ACLEDA/Wing/Card, USD/KHR currency toggle, dark-navy receipt modal) and **Invoices Directory** (search, paid/partial filter, view receipt).
+- **Done:** `mockPosService` and `PosPage` with New Checkout (catalog, cart, discount, staff commission tag, split payments, USD/KHR toggle, dark-navy receipt) and Invoices Directory.
+
+### M6 — Packages & Memberships + Staff Directory
+- **Done:** `mockPackageService` and `PackagesPage` with prepaid session balances, 1-click session deduction, package assignment modal, and rose-accent Staff Directory tab.
+
+### M7 — Inventory & Services Catalog
+- **Done:** `mockInventoryService` and `InventoryPage` with stock levels, expiry tracking (`dd/mm/yyyy`), low-stock alerts, `Stock In`, `Deduct`, `+ Add Item`, and Services Catalog tab.
+
+### M8 — Reports & Clinic Settings
+- **Done:** `mockReportService` and `ReportsPage` with Revenue & Top Treatments, Staff Performance & Package Liabilities, and Clinic Settings.

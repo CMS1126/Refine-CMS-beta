@@ -4,11 +4,13 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { AppointmentsPage } from './pages/AppointmentsPage';
 import { DashboardPage } from './pages/DashboardPage';
+import { InventoryPage } from './pages/InventoryPage';
 import { LoginPage } from './pages/LoginPage';
+import { PackagesPage } from './pages/PackagesPage';
 import { PatientDetailPage } from './pages/PatientDetailPage';
 import { PatientsPage } from './pages/PatientsPage';
-import { PlaceholderPage } from './pages/PlaceholderPage';
 import { PosPage } from './pages/PosPage';
+import { ReportsPage } from './pages/ReportsPage';
 
 function AppRoutes() {
   const { user } = useAuth();
@@ -25,36 +27,9 @@ function AppRoutes() {
         <Route path="/patients/:id" element={<PatientDetailPage />} />
         <Route path="/appointments" element={<AppointmentsPage />} />
         <Route path="/pos" element={<PosPage />} />
-        <Route
-          path="/packages"
-          element={
-            <PlaceholderPage
-              title="Packages & Memberships"
-              milestone="Milestone 6"
-              description="Prepaid session balances that automatically deduct when linked treatments are marked completed."
-            />
-          }
-        />
-        <Route
-          path="/inventory"
-          element={
-            <PlaceholderPage
-              title="Inventory"
-              milestone="Milestone 7"
-              description="Stock levels, expiry tracking, low-stock alerts, and automatic consumption deduction."
-            />
-          }
-        />
-        <Route
-          path="/reports"
-          element={
-            <PlaceholderPage
-              title="Reports"
-              milestone="Milestone 8"
-              description="Daily and monthly revenue (THB), top treatments, staff performance, and package liabilities."
-            />
-          }
-        />
+        <Route path="/packages" element={<PackagesPage />} />
+        <Route path="/inventory" element={<InventoryPage />} />
+        <Route path="/reports" element={<ReportsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>
