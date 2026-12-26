@@ -7,6 +7,7 @@ import { mockPosService } from './mock/posService';
 import { mockReportService } from './mock/reportService';
 import {
   mockCatalogService,
+  mockSettingsService,
   mockStaffService,
 } from './mock/staffAndCatalogService';
 
@@ -25,4 +26,5 @@ export const services = {
   reports: mockReportService,
   staff: mockStaffService,
   catalog: mockCatalogService,
+  settings: mockSettingsService,
 };

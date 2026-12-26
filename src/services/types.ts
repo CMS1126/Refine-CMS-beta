@@ -86,13 +86,18 @@ export interface IPatientService {
   addNote(
     patientId: string,
     content: string,
-    authorName: string
+    authorName: string,
+    title?: string,
+    date?: string
   ): Promise<PatientNote>;
+  updateNote(noteId: string, patch: { title?: string; content: string; date?: string }): Promise<PatientNote>;
   toggleNoteDone(noteId: string): Promise<void>;
   deleteNote(noteId: string): Promise<void>;
   addTreatment(
     input: Omit<TreatmentRecord, 'id'>
   ): Promise<TreatmentRecord>;
+  deleteTreatment(treatmentId: string): Promise<void>;
+  deleteInvoice(invoiceId: string): Promise<void>;
   addClinicalRecord(
     input: Omit<ClinicalRecord, 'id'>
   ): Promise<ClinicalRecord>;
@@ -102,7 +107,8 @@ export interface IPatientService {
   receivePayment(
     invoiceId: string,
     amountUsd: number,
-    method: PaymentMethod
+    method: PaymentMethod,
+    meta?: { receivedBy?: string; date?: string }
   ): Promise<PosTransaction>;
 }
 

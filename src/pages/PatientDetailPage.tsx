@@ -1,12 +1,16 @@
 import {
   ArrowLeft,
-  CalendarPlus,
   Check,
+  DollarSign,
+  Eye,
   FileText,
+  Pen,
   Pill,
   Plus,
   Printer,
+  Send,
   ShieldCheck,
+  SquarePen,
   Trash2,
   Upload,
 } from 'lucide-react';
@@ -19,6 +23,8 @@ import { useAuth } from '../context/AuthContext';
 import { services } from '../services';
 import type { PatientDetailBundle } from '../services/types';
 import type {
+  ClinicSettings,
+  Gender,
   PaymentMethod,
   PosTransaction,
   PrescriptionItem,
@@ -81,14 +87,38 @@ export function PatientDetailPage() {
   const [bundle, setBundle] = useState<PatientDetailBundle | null>(null);
   const [staff, setStaff] = useState<StaffMember[]>([]);
   const [catalog, setCatalog] = useState<ServiceItem[]>([]);
+  const [clinicSettings, setClinicSettings] = useState<ClinicSettings | null>(null);
   const [activeTab, setActiveTab] = useState<DetailTab>(
     TABS.some((t) => t.id === initialTab) ? initialTab : 'notes'
   );
   const [loading, setLoading] = useState(true);
+  const [toast, setToast] = useState<string | null>(null);
 
   // Notes & Allergies
   const [noteInput, setNoteInput] = useState('');
+  const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
   const [allergyInput, setAllergyInput] = useState('');
+
+  // Edit Patient Modal
+  const [editOpen, setEditOpen] = useState(false);
+  const [editName, setEditName] = useState('');
+  const [editPhone, setEditPhone] = useState('');
+  const [editGender, setEditGender] = useState<Gender>('Female');
+  const [editAddress, setEditAddress] = useState('');
+  const [editSpecialist, setEditSpecialist] = useState('');
+
+  // Add Treatment Modal
+  const [treatOpen, setTreatOpen] = useState(false);
+  const [treatDate, setTreatDate] = useState(getTodayIso());
+  const [treatName, setTreatName] = useState('');
+  const [treatAmount, setTreatAmount] = useState('0');
+  const [treatNotes, setTreatNotes] = useState('');
+
+  // Receive Payment Modal (from Invoices tab)
+  const [payInv, setPayInv] = useState<PosTransaction | null>(null);
+  const [payAmt, setPayAmt] = useState('0');
+  const [payMethod, setPayMethod] = useState<PaymentMethod>('aba');
+  const [payBy, setPayBy] = useState('');
 
   // Clinical Record Modal
   const [recordOpen, setRecordOpen] = useState(false);
@@ -122,16 +152,23 @@ export function PatientDetailPage() {
   // Invoice Print Preview Modal
   const [viewInvoice, setViewInvoice] = useState<PosTransaction | null>(null);
 
+  const showToast = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(null), 3000);
+  };
+
   const loadBundle = useCallback(async () => {
     if (!id) return;
-    const [b, staffList, catList] = await Promise.all([
+    const [b, staffList, catList, cfg] = await Promise.all([
       services.patients.getDetailBundle(id),
       services.staff.listActive(),
       services.catalog.listActive(),
+      services.settings.get(),
     ]);
     setBundle(b);
     setStaff(staffList);
     setCatalog(catList);
+    setClinicSettings(cfg);
     setLoading(false);
   }, [id]);
 
@@ -178,16 +215,99 @@ export function PatientDetailPage() {
     ? staffMap[patient.assignedSpecialistId]?.name ?? 'Unassigned'
     : 'Unassigned';
 
+  const vis = clinicSettings?.uiVisibility ?? {
+    appointments: true,
+    chargeBill: true,
+    documents: true,
+    patientRecord: true,
+    prescription: true,
+    receivePayment: true,
+    treatmentList: true,
+    invoiceHistory: true,
+    deposits: true,
+    notes: true,
+  };
+
   const handleAddNote = async (e: FormEvent) => {
     e.preventDefault();
     if (!noteInput.trim()) return;
-    await services.patients.addNote(
-      patient.id,
-      noteInput.trim(),
-      user?.name ?? 'Staff'
-    );
+    if (editingNoteId) {
+      await services.patients.updateNote(editingNoteId, {
+        content: noteInput.trim(),
+      });
+      setEditingNoteId(null);
+      showToast('Note updated');
+    } else {
+      await services.patients.addNote(
+        patient.id,
+        noteInput.trim(),
+        user?.name ?? 'Staff'
+      );
+      showToast('Note added');
+    }
     setNoteInput('');
     await loadBundle();
+  };
+
+  const openEditPatientModal = () => {
+    setEditName(patient.name);
+    setEditPhone(patient.phone);
+    setEditGender(patient.gender ?? 'Female');
+    setEditAddress(patient.address ?? '');
+    setEditSpecialist(patient.assignedSpecialistId ?? '');
+    setEditOpen(true);
+  };
+
+  const handleSaveEditPatient = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!editName.trim()) return;
+    await services.patients.update(patient.id, {
+      name: editName.trim(),
+      phone: editPhone.trim() || '-',
+      gender: editGender,
+      address: editAddress.trim() || undefined,
+      assignedSpecialistId: editSpecialist || undefined,
+    });
+    setEditOpen(false);
+    await loadBundle();
+    showToast('Patient record updated');
+  };
+
+  const handleAddTreatment = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!treatName.trim()) return;
+    const amt = Math.max(0, Number(treatAmount) || 0);
+    await services.patients.addTreatment({
+      patientId: patient.id,
+      date: treatDate,
+      treatmentName: treatName.trim(),
+      providerName: specialistName === 'Unassigned' ? (user?.name ?? 'Staff') : specialistName,
+      quantity: 1,
+      unitPriceUsd: amt,
+      discountUsd: 0,
+      totalUsd: amt,
+      notes: treatNotes.trim() || undefined,
+    });
+    setTreatOpen(false);
+    setTreatName('');
+    setTreatAmount('0');
+    setTreatNotes('');
+    await loadBundle();
+    showToast('Treatment added');
+  };
+
+  const handlePayInvoice = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!payInv || !payBy) return;
+    const amt = Math.max(0, Number(payAmt) || 0);
+    if (amt <= 0) return;
+    await services.patients.receivePayment(payInv.id, amt, payMethod, {
+      receivedBy: payBy,
+      date: getTodayIso(),
+    });
+    setPayInv(null);
+    await loadBundle();
+    showToast(`Payment of ${formatUsd(amt)} received`);
   };
 
   const handleAddAllergy = async (e: FormEvent) => {
@@ -288,6 +408,8 @@ export function PatientDetailPage() {
 
   return (
     <div className="patient-detail">
+      {toast && <div className="toast-banner">{toast}</div>}
+
       {/* Top Bar */}
       <div className="detail-topbar">
         <div className="detail-identity">
@@ -300,10 +422,18 @@ export function PatientDetailPage() {
             Back to Patients
           </button>
           <h2 className="detail-name">{patient.name}</h2>
-          <span className="badge badge-neutral mono">{patient.code}</span>
+          <span className="badge badge-neutral mono">ID: {patient.code}</span>
           {patient.isPackageMember && (
-            <span className="badge badge-teal">Package Member</span>
+            <span className="badge badge-info">Package</span>
           )}
+          <button
+            type="button"
+            className="btn btn-icon-circle blue"
+            title="Edit Patient Record"
+            onClick={openEditPatientModal}
+          >
+            <SquarePen size={15} />
+          </button>
           <span
             className={`badge ${
               patient.consentSigned ? 'badge-success' : 'badge-warning'
@@ -315,38 +445,46 @@ export function PatientDetailPage() {
         </div>
 
         <div className="quick-actions-bar">
-          <button
-            type="button"
-            className="btn btn-sm"
-            onClick={() => setActiveTab('invoices')}
-          >
-            <FileText size={13} />
-            Invoice History
-          </button>
-          <button
-            type="button"
-            className="btn btn-sm"
-            onClick={() => setRxOpen(true)}
-          >
-            <Pill size={13} />
-            Prescription
-          </button>
-          <button
-            type="button"
-            className="btn btn-sm"
-            onClick={() => setRecordOpen(true)}
-          >
-            <Plus size={13} />
-            Clinical Record
-          </button>
-          <button
-            type="button"
-            className="btn btn-sm btn-blue"
-            onClick={() => setApptOpen(true)}
-          >
-            <CalendarPlus size={13} />
-            Book Appt
-          </button>
+          {vis.invoiceHistory && (
+            <button
+              type="button"
+              className="btn btn-sm btn-slate"
+              onClick={() => setActiveTab('invoices')}
+            >
+              <FileText size={13} />
+              Invoice History
+            </button>
+          )}
+          {vis.prescription && (
+            <button
+              type="button"
+              className="btn btn-sm btn-green"
+              onClick={() => setRxOpen(true)}
+            >
+              <Pill size={13} />
+              Prescription
+            </button>
+          )}
+          {vis.patientRecord && (
+            <button
+              type="button"
+              className="btn btn-sm btn-cyan"
+              onClick={() => setRecordOpen(true)}
+            >
+              <Plus size={13} />
+              Patient Record
+            </button>
+          )}
+          {vis.chargeBill && (
+            <button
+              type="button"
+              className="btn btn-sm btn-blue"
+              onClick={() => navigate(`/invoices?charge=${patient.id}`)}
+            >
+              <DollarSign size={13} />
+              Charge/Bill
+            </button>
+          )}
         </div>
       </div>
 
@@ -366,7 +504,7 @@ export function PatientDetailPage() {
         </div>
 
         <div className="summary-card">
-          <span className="summary-label">Contact &amp; Address</span>
+          <span className="summary-label">Phone &amp; Address</span>
           <span className="summary-value mono">
             {formatPhone(patient.phone)}
           </span>
@@ -374,15 +512,18 @@ export function PatientDetailPage() {
         </div>
 
         <div className="summary-card">
-          <span className="summary-label">Assigned Specialist</span>
+          <span className="summary-label">Assigned Specialist(s)</span>
           <span className="summary-value">{specialistName}</span>
           <span className="summary-sub">
             Active Packages: {bundle.packages.length}
           </span>
         </div>
 
-        <div className="summary-card">
-          <span className="summary-label">Total Billed &amp; Balance</span>
+        <div
+          className="summary-card"
+          style={{ background: 'rgba(239, 246, 255, 0.5)', borderColor: '#dbeafe' }}
+        >
+          <span className="summary-label">Original Price &amp; Balance (Discounted)</span>
           <span
             className="summary-value mono"
             style={{
@@ -392,10 +533,10 @@ export function PatientDetailPage() {
                   : 'var(--status-success-text)',
             }}
           >
-            Due: {formatUsd(bundle.balanceDueUsd)}
+            Balance: {formatUsd(bundle.balanceDueUsd)}
           </span>
           <span className="summary-sub mono">
-            Billed: {formatUsd(bundle.originalTotalUsd)} (
+            Original: {formatUsd(bundle.originalTotalUsd)} (
             {formatKhr(bundle.originalTotalUsd * DEFAULT_KHR_RATE)})
           </span>
         </div>
@@ -491,8 +632,20 @@ export function PatientDetailPage() {
                   onChange={(e) => setNoteInput(e.target.value)}
                   required
                 />
-                <button type="submit" className="btn btn-blue">
-                  Add Note
+                {editingNoteId && (
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => {
+                      setEditingNoteId(null);
+                      setNoteInput('');
+                    }}
+                  >
+                    Cancel
+                  </button>
+                )}
+                <button type="submit" className="btn btn-pink">
+                  {editingNoteId ? 'Save Changes' : 'Add Note'}
                 </button>
               </form>
 
@@ -520,13 +673,25 @@ export function PatientDetailPage() {
                       </button>
                       <button
                         type="button"
-                        className="btn btn-icon btn-sm"
+                        className="btn btn-sm"
+                        onClick={() => {
+                          setEditingNoteId(n.id);
+                          setNoteInput(n.content);
+                        }}
+                      >
+                        <Pen size={12} />
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-danger-outline"
                         onClick={async () => {
                           await services.patients.deleteNote(n.id);
                           await loadBundle();
                         }}
                       >
                         <Trash2 size={12} />
+                        Delete
                       </button>
                     </div>
                   </div>
@@ -541,7 +706,22 @@ export function PatientDetailPage() {
 
           {/* Tab 2: Treatment History */}
           {activeTab === 'treatments' && (
-            <div className="detail-list">
+            <div className="detail-list" role="tabpanel">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <strong style={{ fontSize: 14 }}>Treatment History</strong>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-pink"
+                  onClick={() => {
+                    setTreatDate(getTodayIso());
+                    setTreatOpen(true);
+                  }}
+                >
+                  <Plus size={13} />
+                  Add Treatment
+                </button>
+              </div>
+
               {bundle.packages.length > 0 && (
                 <div className="detail-item-card">
                   <strong style={{ fontSize: 13 }}>Active Package Balances</strong>
@@ -565,12 +745,13 @@ export function PatientDetailPage() {
                       <th>Provider</th>
                       <th>Invoice</th>
                       <th>Total</th>
+                      <th style={{ textAlign: 'right' }}>Action</th>
                     </tr>
                   </thead>
                   <tbody>
                     {bundle.treatments.length === 0 ? (
                       <tr>
-                        <td colSpan={5} style={{ color: 'var(--text-muted)' }}>
+                        <td colSpan={6} style={{ color: 'var(--text-muted)' }}>
                           No treatments recorded yet.
                         </td>
                       </tr>
@@ -579,14 +760,30 @@ export function PatientDetailPage() {
                         <tr key={tr.id}>
                           <td className="mono">{formatDateDdMmYyyy(tr.date)}</td>
                           <td>
-                            <div>{tr.treatmentName}</div>
+                            <div style={{ fontWeight: 600 }}>{tr.treatmentName}</div>
                             {tr.notes && (
                               <div className="summary-sub">{tr.notes}</div>
                             )}
                           </td>
                           <td>{tr.providerName}</td>
                           <td className="mono">{tr.invoiceNumber ?? '—'}</td>
-                          <td className="mono">{formatUsd(tr.totalUsd)}</td>
+                          <td className="mono" style={{ fontWeight: 700, color: 'var(--action-blue)' }}>
+                            {formatUsd(tr.totalUsd)}
+                          </td>
+                          <td style={{ textAlign: 'right' }}>
+                            <button
+                              type="button"
+                              className="btn btn-icon-circle red"
+                              title="Delete treatment"
+                              onClick={async () => {
+                                await services.patients.deleteTreatment(tr.id);
+                                await loadBundle();
+                                showToast('Treatment deleted');
+                              }}
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          </td>
                         </tr>
                       ))
                     )}
@@ -598,19 +795,20 @@ export function PatientDetailPage() {
 
           {/* Tab 3: Clinical Records */}
           {activeTab === 'records' && (
-            <div className="detail-list">
-              <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+            <div className="detail-list" role="tabpanel">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <strong style={{ fontSize: 14 }}>Patient Records</strong>
                 <button
                   type="button"
-                  className="btn btn-sm btn-blue"
+                  className="btn btn-sm btn-cyan"
                   onClick={() => setRecordOpen(true)}
                 >
                   <Plus size={13} />
-                  New Clinical Record
+                  New Record
                 </button>
               </div>
               {bundle.clinicalRecords.length === 0 ? (
-                <div className="summary-sub">No clinical records yet.</div>
+                <div className="summary-sub">No patient records found.</div>
               ) : (
                 bundle.clinicalRecords.map((rec) => (
                   <div key={rec.id} className="detail-item-card">
@@ -633,7 +831,29 @@ export function PatientDetailPage() {
 
           {/* Tab 4: Invoices */}
           {activeTab === 'invoices' && (
-            <div className="detail-list">
+            <div className="detail-list" role="tabpanel">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                <strong style={{ fontSize: 14 }}>Invoices</strong>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-blue-outline"
+                    onClick={() => window.print()}
+                  >
+                    <Printer size={13} />
+                    Print All Invoices
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-blue"
+                    onClick={() => navigate(`/invoices?charge=${patient.id}`)}
+                  >
+                    <Plus size={13} />
+                    Create Invoice
+                  </button>
+                </div>
+              </div>
+
               {bundle.invoices.length === 0 ? (
                 <div className="summary-sub">No invoices yet.</div>
               ) : (
@@ -646,7 +866,7 @@ export function PatientDetailPage() {
                           · {formatDateDdMmYyyy(inv.createdAt.slice(0, 10))}
                         </span>
                       </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                         <span
                           className={`badge ${
                             inv.balanceDueUsd > 0
@@ -661,9 +881,46 @@ export function PatientDetailPage() {
                           className="btn btn-sm"
                           onClick={() => setViewInvoice(inv)}
                         >
-                          <Printer size={12} />
-                          View / Print
+                          <Eye size={12} />
+                          View
                         </button>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-blue-outline"
+                          onClick={() => showToast(`Shared ${inv.receiptNumber} to Telegram`)}
+                        >
+                          <Send size={12} />
+                          Share
+                        </button>
+                        {inv.balanceDueUsd > 0 && (
+                          <>
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-blue"
+                              onClick={() => {
+                                setPayInv(inv);
+                                setPayAmt(String(inv.balanceDueUsd));
+                                setPayMethod('aba');
+                                setPayBy(staff[0]?.name ?? user?.name ?? '');
+                              }}
+                            >
+                              <DollarSign size={12} />
+                              Pay
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-danger-outline"
+                              title="Delete Invoice & Refund"
+                              onClick={async () => {
+                                await services.patients.deleteInvoice(inv.id);
+                                await loadBundle();
+                                showToast(`Invoice ${inv.receiptNumber} deleted`);
+                              }}
+                            >
+                              <Trash2 size={12} />
+                            </button>
+                          </>
+                        )}
                       </div>
                     </div>
                     <div className="summary-sub">
@@ -671,8 +928,8 @@ export function PatientDetailPage() {
                       <span className="mono">{formatUsd(inv.totalUsd)}</span> ·
                       Paid:{' '}
                       <span className="mono">{formatUsd(inv.paidUsd)}</span> ·
-                      Due:{' '}
-                      <span className="mono">
+                      Remaining:{' '}
+                      <span className="mono" style={{ color: inv.balanceDueUsd > 0 ? '#dc2626' : undefined }}>
                         {formatUsd(inv.balanceDueUsd)}
                       </span>
                     </div>
@@ -1104,6 +1361,140 @@ export function PatientDetailPage() {
             </div>
           </div>
         )}
+      </Modal>
+
+      {/* Edit Patient Record Modal */}
+      <Modal
+        open={editOpen}
+        onClose={() => setEditOpen(false)}
+        title="Edit Patient Record"
+        subtitle={`ID: ${patient.code}`}
+        size="md"
+        footer={
+          <>
+            <button type="button" className="btn" onClick={() => setEditOpen(false)}>
+              Cancel
+            </button>
+            <button type="submit" form="edit-patient-form" className="btn btn-lapeau-gradient">
+              Save Changes
+            </button>
+          </>
+        }
+      >
+        <form id="edit-patient-form" className="form-grid-2" onSubmit={handleSaveEditPatient}>
+          <div className="form-group">
+            <label>Full Name *</label>
+            <input className="input" required value={editName} onChange={(e) => setEditName(e.target.value)} />
+          </div>
+          <div className="form-group">
+            <label>Phone Number</label>
+            <input className="input" value={editPhone} onChange={(e) => setEditPhone(e.target.value)} />
+          </div>
+          <div className="form-group">
+            <label>Gender</label>
+            <select className="select" value={editGender} onChange={(e) => setEditGender(e.target.value as Gender)}>
+              <option value="Female">Female</option>
+              <option value="Male">Male</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div className="form-group">
+            <label>Assigned Specialist</label>
+            <select className="select" value={editSpecialist} onChange={(e) => setEditSpecialist(e.target.value)}>
+              <option value="">Unassigned</option>
+              {staff.filter((s) => s.role === 'doctor' || s.role === 'nurse').map((s) => (
+                <option key={s.id} value={s.id}>{s.name}</option>
+              ))}
+            </select>
+          </div>
+          <div className="form-group" style={{ gridColumn: '1 / -1' }}>
+            <label>Address</label>
+            <input className="input" value={editAddress} onChange={(e) => setEditAddress(e.target.value)} />
+          </div>
+        </form>
+      </Modal>
+
+      {/* Add Treatment Modal */}
+      <Modal
+        open={treatOpen}
+        onClose={() => setTreatOpen(false)}
+        title="Add Treatment"
+        subtitle={`For ${patient.name}`}
+        size="sm"
+        footer={
+          <>
+            <button type="button" className="btn" onClick={() => setTreatOpen(false)}>
+              Cancel
+            </button>
+            <button type="submit" form="add-treat-form" className="btn btn-blue">
+              Add Treatment
+            </button>
+          </>
+        }
+      >
+        <form id="add-treat-form" style={{ display: 'flex', flexDirection: 'column', gap: 12 }} onSubmit={handleAddTreatment}>
+          <div className="form-group">
+            <label>Date *</label>
+            <DatePicker value={treatDate} onChange={setTreatDate} />
+          </div>
+          <div className="form-group">
+            <label>Treatment Type *</label>
+            <input className="input" required placeholder="e.g. Pico Laser, HydraGlow Facial" value={treatName} onChange={(e) => setTreatName(e.target.value)} />
+          </div>
+          <div className="form-group">
+            <label>Amount ($) *</label>
+            <input type="number" step="0.01" min="0" required className="input mono" value={treatAmount} onChange={(e) => setTreatAmount(e.target.value)} />
+          </div>
+          <div className="form-group">
+            <label>Description</label>
+            <textarea className="textarea" rows={2} placeholder="Additional notes..." value={treatNotes} onChange={(e) => setTreatNotes(e.target.value)} />
+          </div>
+        </form>
+      </Modal>
+
+      {/* Receive Payment Modal */}
+      <Modal
+        open={Boolean(payInv)}
+        onClose={() => setPayInv(null)}
+        title="Receive Payment"
+        subtitle={payInv ? `${payInv.receiptNumber} · Due ${formatUsd(payInv.balanceDueUsd)}` : undefined}
+        size="sm"
+        footer={
+          <>
+            <button type="button" className="btn" onClick={() => setPayInv(null)}>
+              Cancel
+            </button>
+            <button type="submit" form="detail-pay-form" className="btn btn-blue" disabled={!payBy}>
+              Receive Payment
+            </button>
+          </>
+        }
+      >
+        <form id="detail-pay-form" style={{ display: 'flex', flexDirection: 'column', gap: 12 }} onSubmit={handlePayInvoice}>
+          <div className="form-group">
+            <label>Amount ($)</label>
+            <input type="number" step="0.01" min="0.01" max={payInv?.balanceDueUsd} className="input mono" value={payAmt} onChange={(e) => setPayAmt(e.target.value)} />
+          </div>
+          <div className="form-group">
+            <label>Received By *</label>
+            <select className="select" required value={payBy} onChange={(e) => setPayBy(e.target.value)}>
+              <option value="">-- Select Staff --</option>
+              {staff.map((s) => (
+                <option key={s.id} value={s.name}>{s.name}</option>
+              ))}
+            </select>
+          </div>
+          <div className="form-group">
+            <label>Payment Method</label>
+            <select className="select" value={payMethod} onChange={(e) => setPayMethod(e.target.value as PaymentMethod)}>
+              <option value="aba">ABA</option>
+              <option value="acleda">ACLEDA</option>
+              <option value="wing">Wing</option>
+              <option value="cash">Cash</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+        </form>
       </Modal>
     </div>
   );

@@ -1,4 +1,4 @@
-import { Lock, Moon, Sun } from 'lucide-react';
+import { Lock, Moon, Phone, Sparkles, Sun } from 'lucide-react';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { DEMO_ACCOUNTS, useAuth } from '../context/AuthContext';
@@ -30,6 +30,9 @@ export function LoginPage() {
 
   return (
     <div className="login-page">
+      <div className="login-orb login-orb-tl" aria-hidden="true" />
+      <div className="login-orb login-orb-br" aria-hidden="true" />
+
       <button
         type="button"
         className="btn btn-icon login-theme-btn"
@@ -49,6 +52,7 @@ export function LoginPage() {
         <div className="login-brand-wrap">
           <div className="login-brand-badge">
             <span className="login-brand-mark">R</span>
+            <Sparkles size={14} className="login-brand-sparkle" />
           </div>
           <h1 className="login-title">Refine Aesthetics</h1>
           <p className="login-subtitle">Clinic Management System · Staff Sign In</p>
@@ -61,36 +65,41 @@ export function LoginPage() {
             <label className="form-label" htmlFor="login-email">
               Phone or Email
             </label>
-            <input
-              id="login-email"
-              type="email"
-              className="form-input"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="name@refineclinic.th"
-              required
-              autoComplete="username"
-            />
+            <div className="login-input-wrap">
+              <Phone size={15} className="login-input-icon" />
+              <input
+                id="login-email"
+                type="text"
+                className="form-input login-input-padded"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="Phone or Email"
+                required
+                autoComplete="username"
+              />
+            </div>
           </div>
 
           <div className="form-field">
             <label className="form-label" htmlFor="login-password">
               Password
             </label>
-            <input
-              id="login-password"
-              type="password"
-              className="form-input"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              required
-              autoComplete="current-password"
-            />
+            <div className="login-input-wrap">
+              <Lock size={15} className="login-input-icon" />
+              <input
+                id="login-password"
+                type="password"
+                className="form-input login-input-padded"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                required
+                autoComplete="current-password"
+              />
+            </div>
           </div>
 
           <button type="submit" className="btn btn-primary login-submit">
-            <Lock size={14} />
             Sign In to Dashboard
           </button>
         </form>
@@ -117,6 +126,11 @@ export function LoginPage() {
               <span className="demo-use-pill">Use</span>
             </button>
           ))}
+        </div>
+
+        <div className="login-footer">
+          <div>Refine Aesthetics Management System v1.3</div>
+          <div>Designed by Krupeth.com</div>
         </div>
       </div>
     </div>

@@ -35,8 +35,10 @@ export function Header({ title, onOpenMenu }: HeaderProps) {
 
         {user && (
           <div className="header-meta" title={user.email}>
+            <span className="header-avatar">
+              {user.name.slice(0, 2).toUpperCase()}
+            </span>
             <span>{user.name}</span>
-            <span className="badge badge-teal">{user.roleLabel}</span>
           </div>
         )}
 
@@ -58,10 +60,11 @@ export function Header({ title, onOpenMenu }: HeaderProps) {
           type="button"
           className="btn btn-sm"
           onClick={logout}
-          title="Sign out"
+          title="Logout"
+          style={{ color: 'var(--text-muted)' }}
         >
           <LogOut size={14} />
-          Sign out
+          Logout
         </button>
       </div>
     </header>

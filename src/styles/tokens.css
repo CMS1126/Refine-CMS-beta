@@ -1,29 +1,44 @@
 :root {
   /* Typography */
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --font-serif: 'Playfair Display', Georgia, serif;
+  --font-serif: 'Playfair Display', Georgia, Cambria, 'Times New Roman', serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  /* Light Mode Palette — Refine Aesthetics Warm Cream & Olive + Operational Blue */
-  --bg-app: #f7f6f1;
+  /* Reference Light Mode Palette */
+  --bg-app: #f9fafb;
   --bg-surface: #ffffff;
-  --bg-surface-subtle: #f4f5ee;
-  --bg-surface-hover: #ecefe2;
+  --bg-surface-subtle: #f7f3f5;
+  --bg-surface-hover: #f3f4f6;
   --bg-sidebar: #ffffff;
 
-  --text-primary: #172131;
-  --text-secondary: #475569;
-  --text-muted: #64748b;
+  --text-primary: #26222a;
+  --text-secondary: #4b5563;
+  --text-muted: #73687e;
   --text-on-accent: #ffffff;
 
-  --border-color: #e4e6dc;
-  --border-strong: #cdd2be;
+  --border-color: #e5e7eb;
+  --border-lapeau: #ebe0e5;
+  --border-strong: #d1d5db;
 
-  /* Primary Brand Olive (#5C6927) */
+  /* LaPeau / Reference Rose-Pink & Lavender Tokens */
+  --lapeau-primary: #e06c9c;
+  --lapeau-primary-hover: #d15688;
+  --lapeau-pink: #f7bad4;
+  --lapeau-pink-fg: #4d192f;
+  --lapeau-purple: #d9c2f0;
+  --lapeau-purple-fg: #331a4d;
+  --lapeau-secondary: #f0eaf6;
+  --lapeau-secondary-fg: #3c2060;
+  --lapeau-green: #c7e8d2;
+  --lapeau-green-fg: #194d2b;
+  --lapeau-accent-bg: #e4efe7;
+  --lapeau-accent-fg: #265937;
+
+  /* Primary Olive Brand Accent (#5C6927) — Login & Reports Dashboard */
   --accent: #5c6927;
   --accent-hover: #4b561f;
   --accent-subtle: #eef1e4;
-  --accent-border: rgba(92, 105, 39, 0.28);
+  --accent-border: rgba(92, 105, 39, 0.25);
 
   /* Operational Action Blue (#2563EB) & Staff Rose (#E11D48) */
   --action-blue: #2563eb;
@@ -33,38 +48,40 @@
   --invoice-navy: #172131;
 
   /* Semantic Status Colors */
-  --status-success-bg: #ecfdf5;
+  --status-success-bg: #d1fae5;
   --status-success-text: #065f46;
   --status-success-border: #a7f3d0;
 
-  --status-warning-bg: #fffbeb;
-  --status-warning-text: #92400e;
-  --status-warning-border: #fde68a;
+  --status-warning-bg: #ffedd5;
+  --status-warning-text: #9a3412;
+  --status-warning-border: #fed7aa;
 
-  --status-danger-bg: #fef2f2;
-  --status-danger-text: #991b1b;
-  --status-danger-border: #fecaca;
+  --status-danger-bg: #ffe4e6;
+  --status-danger-text: #9f1239;
+  --status-danger-border: #fecdd3;
 
-  --status-info-bg: #eff6ff;
+  --status-info-bg: #dbeafe;
   --status-info-text: #1e40af;
   --status-info-border: #bfdbfe;
 
   --status-neutral-bg: #f3f4f6;
   --status-neutral-text: #374151;
-  --status-neutral-border: #d1d5db;
+  --status-neutral-border: #e5e7eb;
 
-  --status-purple-bg: #fdf2f8;
-  --status-purple-text: #9d174d;
-  --status-purple-border: #fbcfe8;
+  --status-purple-bg: #f3e8ff;
+  --status-purple-text: #7e22ce;
+  --status-purple-border: #e9d5ff;
 
   /* Layout & Radii */
-  --sidebar-width: 232px;
-  --header-height: 56px;
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 10px;
-  --shadow-sm: 0 1px 2px rgba(23, 33, 49, 0.04);
-  --shadow-md: 0 6px 18px rgba(23, 33, 49, 0.08);
+  --sidebar-width: 236px;
+  --header-height: 60px;
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 24px;
+  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+  --shadow-md: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 4px 10px -6px rgba(0, 0, 0, 0.06);
 }
 
 [data-theme='dark'] {
@@ -80,7 +97,21 @@
   --text-on-accent: #0f1308;
 
   --border-color: #2b3026;
+  --border-lapeau: #362c32;
   --border-strong: #3d4435;
+
+  --lapeau-primary: #f472b6;
+  --lapeau-primary-hover: #ec4899;
+  --lapeau-pink: #831843;
+  --lapeau-pink-fg: #fbcfe8;
+  --lapeau-purple: #581c87;
+  --lapeau-purple-fg: #f3e8ff;
+  --lapeau-secondary: #261f2d;
+  --lapeau-secondary-fg: #e9d5ff;
+  --lapeau-green: #14532d;
+  --lapeau-green-fg: #bbf7d0;
+  --lapeau-accent-bg: rgba(16, 185, 129, 0.14);
+  --lapeau-accent-fg: #6ee7b7;
 
   --accent: #a3b84c;
   --accent-hover: #b5ca5e;
@@ -93,19 +124,19 @@
   --action-rose-subtle: rgba(244, 63, 94, 0.14);
   --invoice-navy: #0f172a;
 
-  --status-success-bg: rgba(16, 185, 129, 0.14);
+  --status-success-bg: rgba(16, 185, 129, 0.16);
   --status-success-text: #6ee7b7;
   --status-success-border: rgba(16, 185, 129, 0.3);
 
-  --status-warning-bg: rgba(245, 158, 11, 0.14);
+  --status-warning-bg: rgba(245, 158, 11, 0.16);
   --status-warning-text: #fcd34d;
   --status-warning-border: rgba(245, 158, 11, 0.3);
 
-  --status-danger-bg: rgba(239, 68, 68, 0.14);
+  --status-danger-bg: rgba(239, 68, 68, 0.16);
   --status-danger-text: #fca5a5;
   --status-danger-border: rgba(239, 68, 68, 0.3);
 
-  --status-info-bg: rgba(59, 130, 246, 0.14);
+  --status-info-bg: rgba(59, 130, 246, 0.16);
   --status-info-text: #93c5fd;
   --status-info-border: rgba(59, 130, 246, 0.3);
 
@@ -113,10 +144,10 @@
   --status-neutral-text: #d1d5db;
   --status-neutral-border: rgba(156, 163, 175, 0.25);
 
-  --status-purple-bg: rgba(236, 72, 153, 0.14);
-  --status-purple-text: #f9a8d4;
-  --status-purple-border: rgba(236, 72, 153, 0.3);
+  --status-purple-bg: rgba(168, 85, 247, 0.16);
+  --status-purple-text: #d8b4fe;
+  --status-purple-border: rgba(168, 85, 247, 0.3);
 
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
-  --shadow-md: 0 6px 18px rgba(0, 0, 0, 0.45);
+  --shadow-md: 0 10px 25px rgba(0, 0, 0, 0.45);
 }

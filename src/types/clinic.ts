@@ -1,14 +1,18 @@
 import type { CurrencyCode } from '../utils/format';
 
-export type StaffRole = 'front_desk' | 'therapist' | 'doctor' | 'manager';
+export type StaffRole = 'front_desk' | 'therapist' | 'doctor' | 'manager' | 'nurse' | 'receptionist' | 'admin';
 
 export interface StaffMember {
   id: string;
   name: string;
   role: StaffRole;
   specialty?: string;
+  phone?: string;
+  email?: string;
+  hasLoginAccount?: boolean;
   commissionRate: number;
   active: boolean;
+  permissions?: Record<string, boolean>;
 }
 
 export type Gender = 'Female' | 'Male' | 'Other';
@@ -17,6 +21,7 @@ export interface PatientNote {
   id: string;
   patientId: string;
   date: string; // YYYY-MM-DD
+  title?: string;
   content: string;
   authorName: string;
   done: boolean;
@@ -115,6 +120,7 @@ export interface Appointment {
   treatmentId?: string;
   status: AppointmentStatus;
   notes?: string;
+  advanceReminderDate?: string;
 }
 
 export interface TreatmentRecord {
@@ -133,7 +139,24 @@ export interface TreatmentRecord {
   packageRedemptionId?: string;
 }
 
-export type ServiceCategory = 'treatment' | 'package' | 'product';
+export type ServiceCategory =
+  | 'treatment'
+  | 'package'
+  | 'product'
+  | 'biostimulator'
+  | 'botox'
+  | 'filler'
+  | 'hair'
+  | 'iv therapy'
+  | 'laser'
+  | 'lipo injection'
+  | 'other'
+  | 'prp'
+  | 'skinbooster'
+  | 'spa'
+  | 'thread'
+  | 'tirzepatide'
+  | string;
 
 export interface ServiceItem {
   id: string;
@@ -141,7 +164,14 @@ export interface ServiceItem {
   category: ServiceCategory;
   priceUsd: number;
   durationMinutes?: number;
+  description?: string;
   linkedInventoryId?: string;
+  discountTitle?: string;
+  discountStart?: string;
+  discountEnd?: string;
+  discountPercent?: number;
+  bundledServiceIds?: string[];
+  bundledInventoryIds?: string[];
   active: boolean;
 }
 
@@ -156,23 +186,39 @@ export interface PatientPackage {
   expiresAt?: string; // YYYY-MM-DD
 }
 
+export interface StockHistoryEntry {
+  id: string;
+  dateTime: string;
+  qtyAdded: number;
+  newExpiry?: string;
+  notes?: string;
+}
+
 export interface InventoryItem {
   id: string;
   sku: string;
   name: string;
+  category?: string;
   unit: string;
   stockQty: number;
   reorderLevel: number;
   unitCostUsd: number;
   retailPriceUsd?: number;
+  supplier?: string;
   expiryDate?: string; // YYYY-MM-DD
+  seasonalDiscountPercent?: number;
+  seasonalDiscountStart?: string;
+  seasonalDiscountEnd?: string;
+  stockHistory?: StockHistoryEntry[];
 }
 
-export type PaymentMethod = 'cash' | 'aba' | 'acleda' | 'wing' | 'card' | 'transfer';
+export type PaymentMethod = 'cash' | 'aba' | 'acleda' | 'wing' | 'card' | 'transfer' | 'other';
 
 export interface PaymentSplit {
   method: PaymentMethod;
   amountUsd: number;
+  date?: string;
+  receivedBy?: string;
 }
 
 export interface PosLineItem {
@@ -181,6 +227,9 @@ export interface PosLineItem {
   category: ServiceCategory;
   quantity: number;
   unitPriceUsd: number;
+  itemDiscountUsd?: number;
+  commissionUsd?: number;
+  note?: string;
 }
 
 export interface PosTransaction {
@@ -192,12 +241,15 @@ export interface PosTransaction {
   items: PosLineItem[];
   subtotalUsd: number;
   discountUsd: number;
+  taxUsd?: number;
   totalUsd: number;
   paidUsd: number;
   balanceDueUsd: number;
   payments: PaymentSplit[];
   commissionStaffId?: string;
   commissionUsd?: number;
+  receivedBy?: string;
+  invoiceTime?: string;
   createdAt: string; // ISO string
 }
 
@@ -219,4 +271,28 @@ export interface DashboardSummary {
   transactionsTodayCount: number;
   lowStockCount: number;
   followUpsDueCount: number;
+}
+
+export interface ClinicSettings {
+  clinicName: string;
+  phone: string;
+  address: string;
+  logoDataUrl?: string;
+  defaultCommissionRate: number;
+  invoicePrefix: string;
+  invoiceSequenceStart: number;
+  businessHours: string;
+  holidays: string;
+  uiVisibility: {
+    appointments: boolean;
+    chargeBill: boolean;
+    documents: boolean;
+    patientRecord: boolean;
+    prescription: boolean;
+    receivePayment: boolean;
+    treatmentList: boolean;
+    invoiceHistory: boolean;
+    deposits: boolean;
+    notes: boolean;
+  };
 }

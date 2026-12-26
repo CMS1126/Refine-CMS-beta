@@ -2,18 +2,20 @@
 
 ## Current Status
 - **Active Branch:** `rebuild-v1`
-- **Completed:** All 8 reference modules aligned with left-sidebar navigation, warm cream/olive `#5C6927` theme, and USD/KHR currency.
+- **Completed:** Full reference theme, color tokens (`#F9FAFB` / `#E06C9C` / `#F7BAD4` / `#D9C2F0` / `#5C6927` / `#2563EB`), button variants, modals, and all 8 modules duplicated with left-sidebar navigation, English UI, `dd/mm/yyyy` dates, `10:00–20:00` hours, and USD/KHR currency.
 - **Next:** Supabase backend integration (`src/services/`)
 
 ---
 
-## Architecture Summary (Matched to Reference App + Left Sidebar)
-1. **Login (`/login`):** `Refine Aesthetics` card, warm cream-to-sage gradient, clickable demo credentials.
-2. **Dashboard (`/`) — Patient Directory:** No separate Patients tab; Dashboard IS the searchable Patient Directory (`All` / `Package` / `Due Balance` filters, `+ Register Patient`, Pin, `Notes`, `Appt`, `Bal`, `Charge`, `Inv History`, `View Details` → `/patient/:id` with 8 sub-tabs, `Delete`).
-3. **Appointments (`/appointments`):** List & Calendar (`Day` 10:00–20:00, `Week`, `Month`), provider & 7-status filters, inline Notes modal, New Appointment modal (`Existing Patient` vs `New Patient`, custom `DatePicker`, no `room` field).
-4. **Invoices (`/invoices`):** Invoices Directory & New Checkout (POS) with split payments, discounts, staff commission tag, USD/KHR toggle, and dark-navy printable receipt.
-5. **StaffList (`/staff` & `/staff/:id/performance`):** Rose-accent Staff Directory, `+ Add Staff`, Staff Performance KPIs, and Role RBAC Permissions modal.
-6. **Services (`/services`):** Aesthetic services & products catalog + `+ Add Service`.
-7. **Inventory (`/inventory`):** Stock levels, expiry dates (`dd/mm/yyyy`), low-stock alerts, `Stock In`, `Deduct`, `+ Add Item`.
-8. **Reports (`/reports`):** Revenue & Top Treatments, Staff Performance & Package Liabilities.
-9. **Settings (`/settings`):** Clinic Information, Business & Invoice Configuration, and Patient Details UI Visibility toggles.
+## Architecture Summary (Full Reference Parity + Left Sidebar)
+1. **Login (`/login`):** Cream-to-sage gradient with blurred olive/gold orbs, overlapping monogram badge, phone/lock inputs, `#5C6927` `Sign In to Dashboard` CTA, and footer (`Refine Aesthetics Management System v1.3 · Designed by Krupeth.com`).
+2. **Shell:** Left sidebar with pink/lilac active nav pill (`Dashboard`, `Appointments`, `Invoices`, `StaffList`, `Services`, `Inventory`, `Reports`, `Settings`) and top header with user avatar pill, dark/light toggle, and `Logout`.
+3. **Dashboard (`/`) — Patient Directory:** Squircle patient avatars, `All` / `Package` / `Due Balance` filters, `+ Register Patient` (auto `P00XX`, DOB + calculated age, Telegram ID, Package toggle), Pin, colored quick-action pills (`Notes` with count & Notebook edit/done/delete, `Appt`, `Bal` green/red -> Receive Payment with `Received By` & `Save Invoice Only`, `Charge`, `Inv History`, `Share` -> Telegram modal, `View`, `Delete`).
+4. **Patient Details (`/patient/:id`):** Edit Patient button, 4 summary cards (`Original Price & Balance (Discounted)`), colored quick actions (`Invoice History` gray, `Prescription` green, `Patient Record` cyan, `Charge/Bill` blue) controlled by Settings UI visibility toggles, and 8 tabs with `Add Treatment`, `Delete Treatment`, `Edit Note`, `Print All Invoices`, `Create Invoice`, `Pay`, and `Delete Invoice & Refund`.
+5. **Appointments (`/appointments`):** List & Calendar (`Day` 10:00–20:00, `Week`, `Month`), provider & status filters, inline Notes modal, New Appointment modal (`Name`, `Phone`, `Date`, `Time` required; no `room` field).
+6. **Invoices (`/invoices`):** Invoices Directory & POS Checkout with split payments, discounts, commission tag, USD/KHR toggle, and printable receipt.
+7. **StaffList (`/staff` & `/staff/:id/performance`):** Rose-themed staff cards, `+ Add Staff` modal (phone, email, password, role, commission), Staff Performance 5 KPIs (`Patients`, `Invoices`, `Paid Amt Total`, `Total Commission`, `Total Income`), Recent Invoices, and `Role` RBAC Permissions modal.
+8. **Services (`/services`):** 16 aesthetic categories, Export/Import, `+ Add Service` + nested `Add Category`, `Discount & Package` modal, `Package` modal, `Edit`, and `Delete`.
+9. **Inventory (`/inventory`):** `Category List` modal, category filter, `Export`/`Import Data`, `Stock History` modal + `Edit Stock`, `Seasonal Discount`, `Stock In`, `Edit`, and `Delete`.
+10. **Reports (`/reports`):** `Refresh Data` + 3 tabs: `Dashboard` (olive/cream `Clinic Dashboard` with 4 KPIs & 3 ranked lists), `Monthly Overview` (6 KPIs + Day/Month/Year breakdown), and `All Invoices Report` (4 summary pills, filters, PDF, 11-column table with expandable `Payment History`).
+11. **Settings (`/settings`):** Quick Overview (`Total Customers`, `Inv History`), Clinic Info + Logo upload, Business Config, 10 UI Visibility toggles, Export/Import Patients, and sticky `Save All Settings`.

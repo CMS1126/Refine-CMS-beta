@@ -147,18 +147,33 @@ export const mockPatientService: IPatientService = {
   async addNote(
     patientId: string,
     content: string,
-    authorName: string
+    authorName: string,
+    title?: string,
+    date?: string
   ): Promise<PatientNote> {
     const note: PatientNote = {
       id: nextId('pn'),
       patientId,
-      date: getTodayIso(),
+      date: date ?? getTodayIso(),
+      title,
       content,
       authorName,
       done: false,
     };
     mockPatientNotes.unshift(note);
     return { ...note };
+  },
+
+  async updateNote(
+    noteId: string,
+    patch: { title?: string; content: string; date?: string }
+  ): Promise<PatientNote> {
+    const target = mockPatientNotes.find((n) => n.id === noteId);
+    if (!target) throw new Error(`Note ${noteId} not found`);
+    target.content = patch.content;
+    if (patch.title !== undefined) target.title = patch.title;
+    if (patch.date) target.date = patch.date;
+    return { ...target };
   },
 
   async toggleNoteDone(noteId: string): Promise<void> {
@@ -177,6 +192,16 @@ export const mockPatientService: IPatientService = {
     const rec: TreatmentRecord = { ...input, id: nextId('tr') };
     mockTreatmentHistory.unshift(rec);
     return { ...rec };
+  },
+
+  async deleteTreatment(treatmentId: string): Promise<void> {
+    const idx = mockTreatmentHistory.findIndex((t) => t.id === treatmentId);
+    if (idx !== -1) mockTreatmentHistory.splice(idx, 1);
+  },
+
+  async deleteInvoice(invoiceId: string): Promise<void> {
+    const idx = mockTransactions.findIndex((t) => t.id === invoiceId);
+    if (idx !== -1) mockTransactions.splice(idx, 1);
   },
 
   async addClinicalRecord(
@@ -212,14 +237,21 @@ export const mockPatientService: IPatientService = {
   async receivePayment(
     invoiceId: string,
     amountUsd: number,
-    method: PaymentMethod
+    method: PaymentMethod,
+    meta?: { receivedBy?: string; date?: string }
   ): Promise<PosTransaction> {
     const inv = mockTransactions.find((t) => t.id === invoiceId);
     if (!inv) throw new Error(`Invoice ${invoiceId} not found`);
     const applied = Math.min(amountUsd, inv.balanceDueUsd);
     inv.paidUsd += applied;
     inv.balanceDueUsd = Math.max(0, inv.balanceDueUsd - applied);
-    inv.payments.push({ method, amountUsd: applied });
+    if (meta?.receivedBy) inv.receivedBy = meta.receivedBy;
+    inv.payments.push({
+      method,
+      amountUsd: applied,
+      date: meta?.date ?? getTodayIso(),
+      receivedBy: meta?.receivedBy,
+    });
     return { ...inv };
   },
 };
