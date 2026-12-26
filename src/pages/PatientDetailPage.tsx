@@ -392,7 +392,7 @@ export function PatientDetailPage() {
           </span>
           <span className="summary-sub mono">
             Billed: {formatUsd(bundle.originalTotalUsd)} (
-            {formatKhr(bundle.balanceDueUsd * DEFAULT_KHR_RATE)})
+            {formatKhr(bundle.originalTotalUsd * DEFAULT_KHR_RATE)})
           </span>
         </div>
       </section>
