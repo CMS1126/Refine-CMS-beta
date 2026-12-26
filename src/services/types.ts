@@ -1,14 +1,44 @@
 import type {
   Appointment,
   AppointmentStatus,
+  ClinicalRecord,
   DashboardSummary,
+  DepositRecord,
   FollowUpItem,
   InventoryItem,
   Patient,
+  PatientDocument,
+  PatientNote,
+  PatientPackage,
+  PaymentMethod,
   PosTransaction,
+  Prescription,
   ServiceItem,
   StaffMember,
+  TreatmentRecord,
 } from '../types/clinic';
+
+export interface PatientOverviewRow {
+  patient: Patient;
+  notesCount: number;
+  balanceDueUsd: number;
+  originalTotalUsd: number;
+}
+
+export interface PatientDetailBundle {
+  patient: Patient;
+  notes: PatientNote[];
+  treatments: TreatmentRecord[];
+  clinicalRecords: ClinicalRecord[];
+  invoices: PosTransaction[];
+  deposits: DepositRecord[];
+  prescriptions: Prescription[];
+  appointments: Appointment[];
+  documents: PatientDocument[];
+  packages: PatientPackage[];
+  balanceDueUsd: number;
+  originalTotalUsd: number;
+}
 
 export interface IDashboardService {
   getSummary(): Promise<DashboardSummary>;
@@ -20,6 +50,7 @@ export interface IDashboardService {
 
 export interface IAppointmentService {
   listByDate(dateIso: string): Promise<Appointment[]>;
+  create(input: Omit<Appointment, 'id'>): Promise<Appointment>;
   updateStatus(id: string, status: AppointmentStatus): Promise<Appointment>;
 }
 
@@ -37,7 +68,36 @@ export interface IInventoryService {
 }
 
 export interface IPatientService {
-  listAll(): Promise<Patient[]>;
+  listOverview(): Promise<PatientOverviewRow[]>;
+  getDetailBundle(patientId: string): Promise<PatientDetailBundle | null>;
+  create(
+    input: Omit<Patient, 'id' | 'code' | 'createdAt'>
+  ): Promise<Patient>;
+  update(patientId: string, patch: Partial<Patient>): Promise<Patient>;
+  togglePin(patientId: string): Promise<Patient>;
+  remove(patientId: string): Promise<void>;
+  listNotes(patientId: string): Promise<PatientNote[]>;
+  addNote(
+    patientId: string,
+    content: string,
+    authorName: string
+  ): Promise<PatientNote>;
+  toggleNoteDone(noteId: string): Promise<void>;
+  deleteNote(noteId: string): Promise<void>;
+  addTreatment(
+    input: Omit<TreatmentRecord, 'id'>
+  ): Promise<TreatmentRecord>;
+  addClinicalRecord(
+    input: Omit<ClinicalRecord, 'id'>
+  ): Promise<ClinicalRecord>;
+  addPrescription(input: Omit<Prescription, 'id'>): Promise<Prescription>;
+  addDeposit(input: Omit<DepositRecord, 'id'>): Promise<DepositRecord>;
+  addDocument(input: Omit<PatientDocument, 'id'>): Promise<PatientDocument>;
+  receivePayment(
+    invoiceId: string,
+    amountUsd: number,
+    method: PaymentMethod
+  ): Promise<PosTransaction>;
 }
 
 export interface IPosService {

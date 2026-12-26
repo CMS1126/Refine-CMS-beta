@@ -1,5 +1,6 @@
 import { mockAppointmentService } from './mock/appointmentService';
 import { mockDashboardService } from './mock/dashboardService';
+import { mockPatientService } from './mock/patientService';
 import {
   mockCatalogService,
   mockStaffService,
@@ -13,6 +14,7 @@ import {
 export const services = {
   dashboard: mockDashboardService,
   appointments: mockAppointmentService,
+  patients: mockPatientService,
   staff: mockStaffService,
   catalog: mockCatalogService,
 };

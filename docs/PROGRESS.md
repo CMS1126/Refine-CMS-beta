@@ -2,8 +2,8 @@
 
 ## Current Status
 - **Active Branch:** `rebuild-v1`
-- **Completed:** M0 (Repo & Foundation), M1 (App Shell), M2 (Dashboard), Login & Reference Theme/Currency Alignment
-- **Next:** M3 (Patients Directory & 8-Tab Patient Details), M4 (Appointments), M5 (Invoices / POS), M6 (StaffList & Performance), M7 (Services & Inventory), M8 (Reports & Settings)
+- **Completed:** M0 (Repo & Foundation), M1 (App Shell), M2 (Dashboard), M3 (Patients Directory & 8-Tab Patient Details)
+- **Next:** M4 (Appointments List & Calendar + Existing/New Patient Modal)
 
 ---
 
@@ -18,8 +18,12 @@
 ### M1 & M2 — App Shell, Login & Dashboard
 - **Done:**
   - Built `AuthContext` + `LoginPage` with warm cream-to-sage gradient, `Refine Aesthetics` monogram badge, `#5C6927` olive CTA, and clickable demo credentials.
-  - Built `AppShell` with **left sidebar** navigation, `Header` (date, active staff badge, light/dark toggle, sign out), and `ThemeContext`.
+  - Built `AppShell` with **left sidebar** navigation, `Header`, and `ThemeContext`.
   - Built `DashboardPage` with Today's Appointments, Revenue Today (`USD $` / `KHR ៛` toggle), Low Stock Alerts, and Follow-ups Due.
-- **Decisions:**
-  - Adopted the reference **Refine Aesthetics** warm cream (`#F7F6F1`) + olive-green (`#5C6927`) + operational blue (`#2563EB`) palette, while keeping navigation on the left sidebar.
-  - Switched currency to **USD (`$`)** and **KHR (`៛`)** (`1 USD = 4,100 KHR`), English-only UI.
+
+### M3 — Patients Directory & 8-Tab Patient Details
+- **Done:**
+  - Built reusable `Modal` and custom dropdown `DatePicker` (`dd/mm/yyyy`, never native `<input type="date">`).
+  - Implemented `mockPatientService` in `src/services/mock/patientService.ts`.
+  - Built `PatientsPage` (`/patients`): search by name/phone/ID, `All` vs `Package` filter, `Due Balance` toggle, `+ Register Patient` modal (single Name field), Pin/Unpin, Patient Notebook modal, Quick Schedule Appointment modal (no `room` field), and Receive Payment modal (USD/KHR).
+  - Built `PatientDetailPage` (`/patients/:id`): 4 summary cards, quick-action bar, and all 8 sub-tabs (`Medical History / Notes`, `Treatment History`, `Clinical Records`, `Invoices` with dark-navy `#172131` printable view, `Deposits`, `Prescriptions`, `Appointments`, `Documents`).

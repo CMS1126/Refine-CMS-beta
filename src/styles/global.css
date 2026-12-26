@@ -109,6 +109,23 @@ textarea {
   border-color: var(--accent-hover);
 }
 
+.btn-blue {
+  background-color: var(--action-blue);
+  border-color: var(--action-blue);
+  color: #ffffff;
+}
+
+.btn-blue:hover {
+  background-color: var(--action-blue-hover);
+  border-color: var(--action-blue-hover);
+}
+
+.btn-danger {
+  background-color: var(--status-danger-bg);
+  border-color: var(--status-danger-border);
+  color: var(--status-danger-text);
+}
+
 .btn-sm {
   height: 28px;
   padding: 0 9px;

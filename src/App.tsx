@@ -4,6 +4,8 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { DashboardPage } from './pages/DashboardPage';
 import { LoginPage } from './pages/LoginPage';
+import { PatientDetailPage } from './pages/PatientDetailPage';
+import { PatientsPage } from './pages/PatientsPage';
 import { PlaceholderPage } from './pages/PlaceholderPage';
 
 function AppRoutes() {
@@ -17,16 +19,8 @@ function AppRoutes() {
     <Routes>
       <Route element={<AppShell />}>
         <Route path="/" element={<DashboardPage />} />
-        <Route
-          path="/patients"
-          element={
-            <PlaceholderPage
-              title="Patients"
-              milestone="Milestone 3"
-              description="Searchable patient directory, profile, allergies, consent status, package balances, and treatment history timeline."
-            />
-          }
-        />
+        <Route path="/patients" element={<PatientsPage />} />
+        <Route path="/patients/:id" element={<PatientDetailPage />} />
         <Route
           path="/appointments"
           element={

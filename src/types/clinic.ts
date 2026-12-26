@@ -11,13 +11,78 @@ export interface StaffMember {
   active: boolean;
 }
 
+export type Gender = 'Female' | 'Male' | 'Other';
+
+export interface PatientNote {
+  id: string;
+  patientId: string;
+  date: string; // YYYY-MM-DD
+  content: string;
+  authorName: string;
+  done: boolean;
+}
+
+export interface ClinicalRecord {
+  id: string;
+  patientId: string;
+  date: string; // YYYY-MM-DD
+  doctorName: string;
+  diagnosis: string;
+  treatment: string;
+  costUsd: number;
+  notes?: string;
+}
+
+export interface PrescriptionItem {
+  medicineName: string;
+  morning: number;
+  afternoon: number;
+  night: number;
+  days: number;
+  totalQty: number;
+}
+
+export interface Prescription {
+  id: string;
+  patientId: string;
+  date: string; // YYYY-MM-DD
+  doctorName: string;
+  items: PrescriptionItem[];
+  instructions?: string;
+}
+
+export interface DepositRecord {
+  id: string;
+  patientId: string;
+  date: string; // YYYY-MM-DD
+  amountUsd: number;
+  method: PaymentMethod;
+  note?: string;
+}
+
+export interface PatientDocument {
+  id: string;
+  patientId: string;
+  fileName: string;
+  fileType: string;
+  sizeLabel: string;
+  uploadedAt: string; // YYYY-MM-DD
+}
+
 export interface Patient {
   id: string;
+  code: string; // e.g. P0001
   /** Single name field — no first/last split */
   name: string;
   phone: string;
   email?: string;
-  dateOfBirth?: string; // dd/mm/yyyy
+  telegramChatId?: string;
+  gender?: Gender;
+  dateOfBirth?: string; // YYYY-MM-DD (displayed dd/mm/yyyy)
+  address?: string;
+  assignedSpecialistId?: string;
+  isPackageMember?: boolean;
+  pinned?: boolean;
   allergies: string[];
   consentSigned: boolean;
   consentDate?: string; // YYYY-MM-DD
@@ -56,9 +121,14 @@ export interface TreatmentRecord {
   id: string;
   patientId: string;
   appointmentId?: string;
+  invoiceNumber?: string;
   date: string; // YYYY-MM-DD
   treatmentName: string;
   providerName: string;
+  quantity: number;
+  unitPriceUsd: number;
+  discountUsd: number;
+  totalUsd: number;
   notes?: string;
   packageRedemptionId?: string;
 }
@@ -123,6 +193,8 @@ export interface PosTransaction {
   subtotalUsd: number;
   discountUsd: number;
   totalUsd: number;
+  paidUsd: number;
+  balanceDueUsd: number;
   payments: PaymentSplit[];
   commissionStaffId?: string;
   commissionUsd?: number;

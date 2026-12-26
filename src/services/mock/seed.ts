@@ -1,11 +1,18 @@
 import type {
   Appointment,
+  ClinicalRecord,
+  DepositRecord,
   FollowUpItem,
   InventoryItem,
   Patient,
+  PatientDocument,
+  PatientNote,
+  PatientPackage,
   PosTransaction,
+  Prescription,
   ServiceItem,
   StaffMember,
+  TreatmentRecord,
 } from '../../types/clinic';
 import { getTodayIso } from '../../utils/format';
 
@@ -109,10 +116,17 @@ export const mockCatalog: ServiceItem[] = [
 export const mockPatients: Patient[] = [
   {
     id: 'pat-1',
+    code: 'P0001',
     name: 'Kanyawee Srisai',
     phone: '081-452-8810',
     email: 'kanyawee.mock@example.com',
-    dateOfBirth: '14/03/1992',
+    telegramChatId: '@kanyawee_s',
+    gender: 'Female',
+    dateOfBirth: '1992-03-14',
+    address: 'Sukhumvit Soi 39, Wattana',
+    assignedSpecialistId: 'stf-1',
+    isPackageMember: true,
+    pinned: true,
     allergies: ['Lidocaine sensitivity'],
     consentSigned: true,
     consentDate: '2026-10-12',
@@ -121,9 +135,15 @@ export const mockPatients: Patient[] = [
   },
   {
     id: 'pat-2',
+    code: 'P0002',
     name: 'Thanawat Charoen',
     phone: '089-773-2104',
-    dateOfBirth: '22/09/1988',
+    gender: 'Male',
+    dateOfBirth: '1988-09-22',
+    address: 'Thonglor Soi 13',
+    assignedSpecialistId: 'stf-1',
+    isPackageMember: false,
+    pinned: false,
     allergies: [],
     consentSigned: true,
     consentDate: '2026-11-03',
@@ -131,9 +151,15 @@ export const mockPatients: Patient[] = [
   },
   {
     id: 'pat-3',
+    code: 'P0003',
     name: 'Siriporn Rattanakul',
     phone: '092-310-5591',
-    dateOfBirth: '05/07/1995',
+    gender: 'Female',
+    dateOfBirth: '1995-07-05',
+    address: 'Ari, Phaya Thai',
+    assignedSpecialistId: 'stf-2',
+    isPackageMember: true,
+    pinned: false,
     allergies: ['Sulfonamides'],
     consentSigned: false,
     notes: 'Needs consent form signed at check-in.',
@@ -141,12 +167,162 @@ export const mockPatients: Patient[] = [
   },
   {
     id: 'pat-4',
+    code: 'P0004',
     name: 'Chatchai Wongsuwan',
     phone: '086-990-1432',
+    gender: 'Male',
+    dateOfBirth: '1990-01-19',
+    address: 'Sathorn',
+    assignedSpecialistId: 'stf-3',
+    isPackageMember: false,
+    pinned: false,
     allergies: [],
     consentSigned: true,
     consentDate: '2026-09-18',
     createdAt: '2026-09-18',
+  },
+];
+
+export const mockPatientNotes: PatientNote[] = [
+  {
+    id: 'pn-1',
+    patientId: 'pat-1',
+    date: TODAY,
+    content: 'Completed Pico Laser session 2/5. Mild erythema, applied soothing gel.',
+    authorName: 'Dr. Nattapong S.',
+    done: true,
+  },
+  {
+    id: 'pn-2',
+    patientId: 'pat-1',
+    date: TODAY,
+    content: 'Schedule 7-day post-laser skin check call.',
+    authorName: 'Khun Mint T.',
+    done: false,
+  },
+  {
+    id: 'pn-3',
+    patientId: 'pat-3',
+    date: '2026-12-20',
+    content: 'Collect signed consent form prior to Ultraformer III treatment.',
+    authorName: 'Khun Mint T.',
+    done: false,
+  },
+];
+
+export const mockTreatmentHistory: TreatmentRecord[] = [
+  {
+    id: 'tr-1',
+    patientId: 'pat-1',
+    appointmentId: 'apt-1',
+    invoiceNumber: 'INV-20261226-001',
+    date: TODAY,
+    treatmentName: 'Pico Laser Brightening',
+    providerName: 'Dr. Nattapong S.',
+    quantity: 1,
+    unitPriceUsd: 130,
+    discountUsd: 0,
+    totalUsd: 130,
+    notes: 'Full face toning pass, 1064nm.',
+  },
+  {
+    id: 'tr-2',
+    patientId: 'pat-2',
+    appointmentId: 'apt-2',
+    invoiceNumber: 'INV-20261226-002',
+    date: TODAY,
+    treatmentName: 'Botox Forehead & Glabella (50U)',
+    providerName: 'Dr. Nattapong S.',
+    quantity: 1,
+    unitPriceUsd: 250,
+    discountUsd: 15,
+    totalUsd: 235,
+  },
+];
+
+export const mockClinicalRecords: ClinicalRecord[] = [
+  {
+    id: 'cr-1',
+    patientId: 'pat-1',
+    date: TODAY,
+    doctorName: 'Dr. Nattapong S.',
+    diagnosis: 'Post-inflammatory hyperpigmentation (cheeks)',
+    treatment: 'Pico Laser Brightening 1064nm + Barrier Repair Serum',
+    costUsd: 172,
+    notes: 'Advise SPF 50+ daily and avoid direct sun for 7 days.',
+  },
+];
+
+export const mockPrescriptions: Prescription[] = [
+  {
+    id: 'rx-1',
+    patientId: 'pat-1',
+    date: TODAY,
+    doctorName: 'Dr. Nattapong S.',
+    items: [
+      {
+        medicineName: 'Gentle Barrier Repair Serum',
+        morning: 1,
+        afternoon: 0,
+        night: 1,
+        days: 14,
+        totalQty: 28,
+      },
+      {
+        medicineName: 'Tranexamic Acid 250mg',
+        morning: 1,
+        afternoon: 0,
+        night: 1,
+        days: 10,
+        totalQty: 20,
+      },
+    ],
+    instructions: 'Apply serum after cleansing; take oral medication after meals.',
+  },
+];
+
+export const mockDeposits: DepositRecord[] = [
+  {
+    id: 'dep-1',
+    patientId: 'pat-1',
+    date: '2026-11-15',
+    amountUsd: 150,
+    method: 'aba',
+    note: 'Prepaid credit for laser follow-ups',
+  },
+];
+
+export const mockDocuments: PatientDocument[] = [
+  {
+    id: 'doc-1',
+    patientId: 'pat-1',
+    fileName: 'Signed_Consent_Form_P0001.pdf',
+    fileType: 'application/pdf',
+    sizeLabel: '420 KB',
+    uploadedAt: '2026-10-12',
+  },
+];
+
+export const mockPatientPackages: PatientPackage[] = [
+  {
+    id: 'pkg-1',
+    patientId: 'pat-1',
+    packageName: 'Pico Laser Brightening (5 Sessions)',
+    totalSessions: 5,
+    remainingSessions: 3,
+    purchasePriceUsd: 550,
+    purchasedAt: '2026-10-12',
+    expiresAt: '2027-10-12',
+  },
+  {
+    id: 'pkg-2',
+    patientId: 'pat-3',
+    packageName: 'HydraGlow Facial (4 Sessions)',
+    totalSessions: 4,
+    remainingSessions: 4,
+    purchasePriceUsd: 280,
+    purchasedAt: '2026-12-01',
+    expiresAt: '2027-12-01',
   },
 ];
 
@@ -293,6 +469,8 @@ export const mockTransactions: PosTransaction[] = [
     subtotalUsd: 172,
     discountUsd: 0,
     totalUsd: 172,
+    paidUsd: 172,
+    balanceDueUsd: 0,
     payments: [{ method: 'aba', amountUsd: 172 }],
     commissionStaffId: 'stf-1',
     commissionUsd: 19.5,
@@ -316,10 +494,37 @@ export const mockTransactions: PosTransaction[] = [
     subtotalUsd: 250,
     discountUsd: 15,
     totalUsd: 235,
+    paidUsd: 235,
+    balanceDueUsd: 0,
     payments: [{ method: 'card', amountUsd: 235 }],
     commissionStaffId: 'stf-1',
     commissionUsd: 35.25,
     createdAt: `${TODAY}T12:05:00+07:00`,
+  },
+  {
+    id: 'tx-3',
+    receiptNumber: 'INV-20261220-003',
+    patientId: 'pat-3',
+    patientName: 'Siriporn Rattanakul',
+    currency: 'USD',
+    items: [
+      {
+        serviceId: 'srv-3',
+        name: 'Ultraformer III Full Face (400 lines)',
+        category: 'treatment',
+        quantity: 1,
+        unitPriceUsd: 420,
+      },
+    ],
+    subtotalUsd: 420,
+    discountUsd: 0,
+    totalUsd: 420,
+    paidUsd: 200,
+    balanceDueUsd: 220,
+    payments: [{ method: 'cash', amountUsd: 200 }],
+    commissionStaffId: 'stf-2',
+    commissionUsd: 63,
+    createdAt: '2026-12-20T14:30:00+07:00',
   },
 ];
 

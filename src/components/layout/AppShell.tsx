@@ -17,7 +17,9 @@ const ROUTE_TITLES: Record<string, string> = {
 export function AppShell() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const { pathname } = useLocation();
-  const title = ROUTE_TITLES[pathname] ?? 'Refine Clinic';
+  const title = pathname.startsWith('/patients/')
+    ? 'Patient Profile'
+    : ROUTE_TITLES[pathname] ?? 'Refine Aesthetics';
 
   return (
     <div className="app-shell">

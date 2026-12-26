@@ -9,6 +9,15 @@ export const mockAppointmentService: IAppointmentService = {
       .sort((a, b) => a.time.localeCompare(b.time));
   },
 
+  async create(input: Omit<Appointment, 'id'>): Promise<Appointment> {
+    const created: Appointment = {
+      ...input,
+      id: `apt-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    };
+    mockAppointments.push(created);
+    return { ...created };
+  },
+
   async updateStatus(
     id: string,
     status: AppointmentStatus
