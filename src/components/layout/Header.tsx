@@ -1,5 +1,5 @@
-import { Calendar, Menu, Moon, Sun } from 'lucide-react';
-import { useState } from 'react';
+import { Calendar, LogOut, Menu, Moon, Sun } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { formatDateDdMmYyyy, getTodayBangkokIso } from '../../utils/format';
 
@@ -10,7 +10,7 @@ interface HeaderProps {
 
 export function Header({ title, onOpenMenu }: HeaderProps) {
   const { theme, toggleTheme } = useTheme();
-  const [activeRole, setActiveRole] = useState<'front_desk' | 'doctor' | 'manager'>('front_desk');
+  const { user, logout } = useAuth();
   const todayFormatted = formatDateDdMmYyyy(getTodayBangkokIso());
 
   return (
@@ -33,19 +33,12 @@ export function Header({ title, onOpenMenu }: HeaderProps) {
           <span className="mono">{todayFormatted}</span>
         </div>
 
-        <select
-          className="role-select"
-          value={activeRole}
-          onChange={(e) =>
-            setActiveRole(e.target.value as 'front_desk' | 'doctor' | 'manager')
-          }
-          aria-label="Active staff view"
-          title="Staff view"
-        >
-          <option value="front_desk">Front Desk</option>
-          <option value="doctor">Doctor / Therapist</option>
-          <option value="manager">Manager</option>
-        </select>
+        {user && (
+          <div className="header-meta" title={user.email}>
+            <span>{user.name}</span>
+            <span className="badge badge-teal">{user.roleLabel}</span>
+          </div>
+        )}
 
         <button
           type="button"
@@ -59,6 +52,16 @@ export function Header({ title, onOpenMenu }: HeaderProps) {
           }
         >
           {theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}
+        </button>
+
+        <button
+          type="button"
+          className="btn btn-sm"
+          onClick={logout}
+          title="Sign out"
+        >
+          <LogOut size={14} />
+          Sign out
         </button>
       </div>
     </header>
