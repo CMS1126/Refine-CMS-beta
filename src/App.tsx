@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from './components/layout/AppShell';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
+import { AppointmentsPage } from './pages/AppointmentsPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { LoginPage } from './pages/LoginPage';
 import { PatientDetailPage } from './pages/PatientDetailPage';
@@ -21,16 +22,7 @@ function AppRoutes() {
         <Route path="/" element={<DashboardPage />} />
         <Route path="/patients" element={<PatientsPage />} />
         <Route path="/patients/:id" element={<PatientDetailPage />} />
-        <Route
-          path="/appointments"
-          element={
-            <PlaceholderPage
-              title="Appointments"
-              milestone="Milestone 4"
-              description="Day and week calendar (10:00–20:00), provider filter, status colors, custom dropdown calendar date picker, and Existing/New patient booking modal."
-            />
-          }
-        />
+        <Route path="/appointments" element={<AppointmentsPage />} />
         <Route
           path="/pos"
           element={

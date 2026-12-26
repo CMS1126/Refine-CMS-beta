@@ -3,10 +3,20 @@ import type { IAppointmentService } from '../types';
 import { mockAppointments } from './seed';
 
 export const mockAppointmentService: IAppointmentService = {
+  async listAll(): Promise<Appointment[]> {
+    return [...mockAppointments]
+      .sort((a, b) => {
+        const d = a.date.localeCompare(b.date);
+        return d !== 0 ? d : a.time.localeCompare(b.time);
+      })
+      .map((a) => ({ ...a }));
+  },
+
   async listByDate(dateIso: string): Promise<Appointment[]> {
     return mockAppointments
       .filter((a) => a.date === dateIso)
-      .sort((a, b) => a.time.localeCompare(b.time));
+      .sort((a, b) => a.time.localeCompare(b.time))
+      .map((a) => ({ ...a }));
   },
 
   async create(input: Omit<Appointment, 'id'>): Promise<Appointment> {
@@ -28,5 +38,19 @@ export const mockAppointmentService: IAppointmentService = {
     }
     target.status = status;
     return { ...target };
+  },
+
+  async updateNotes(id: string, notes: string): Promise<Appointment> {
+    const target = mockAppointments.find((a) => a.id === id);
+    if (!target) {
+      throw new Error(`Appointment ${id} not found`);
+    }
+    target.notes = notes.trim() || undefined;
+    return { ...target };
+  },
+
+  async remove(id: string): Promise<void> {
+    const idx = mockAppointments.findIndex((a) => a.id === id);
+    if (idx !== -1) mockAppointments.splice(idx, 1);
   },
 };

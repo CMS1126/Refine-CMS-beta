@@ -49,9 +49,12 @@ export interface IDashboardService {
 }
 
 export interface IAppointmentService {
+  listAll(): Promise<Appointment[]>;
   listByDate(dateIso: string): Promise<Appointment[]>;
   create(input: Omit<Appointment, 'id'>): Promise<Appointment>;
   updateStatus(id: string, status: AppointmentStatus): Promise<Appointment>;
+  updateNotes(id: string, notes: string): Promise<Appointment>;
+  remove(id: string): Promise<void>;
 }
 
 export interface IStaffService {
