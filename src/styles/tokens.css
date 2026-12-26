@@ -1,28 +1,36 @@
 :root {
   /* Typography */
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-serif: 'Playfair Display', Georgia, serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  /* Light Mode Palette — Neutral Clinical Slate + Teal Accent */
-  --bg-app: #f6f7f9;
+  /* Light Mode Palette — Refine Aesthetics Warm Cream & Olive + Operational Blue */
+  --bg-app: #f7f6f1;
   --bg-surface: #ffffff;
-  --bg-surface-subtle: #f1f3f6;
-  --bg-surface-hover: #eceff3;
+  --bg-surface-subtle: #f4f5ee;
+  --bg-surface-hover: #ecefe2;
   --bg-sidebar: #ffffff;
 
-  --text-primary: #111827;
-  --text-secondary: #4b5563;
-  --text-muted: #6b7280;
+  --text-primary: #172131;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
   --text-on-accent: #ffffff;
 
-  --border-color: #e2e6ec;
-  --border-strong: #cbd2dc;
+  --border-color: #e4e6dc;
+  --border-strong: #cdd2be;
 
-  /* Single Teal Accent */
-  --accent: #0f766e;
-  --accent-hover: #0d645d;
-  --accent-subtle: #f0fdfa;
-  --accent-border: #99f6e4;
+  /* Primary Brand Olive (#5C6927) */
+  --accent: #5c6927;
+  --accent-hover: #4b561f;
+  --accent-subtle: #eef1e4;
+  --accent-border: rgba(92, 105, 39, 0.28);
+
+  /* Operational Action Blue (#2563EB) & Staff Rose (#E11D48) */
+  --action-blue: #2563eb;
+  --action-blue-hover: #1d4ed8;
+  --action-rose: #e11d48;
+  --action-rose-subtle: #fff1f2;
+  --invoice-navy: #172131;
 
   /* Semantic Status Colors */
   --status-success-bg: #ecfdf5;
@@ -45,9 +53,9 @@
   --status-neutral-text: #374151;
   --status-neutral-border: #d1d5db;
 
-  --status-purple-bg: #f5f3ff;
-  --status-purple-text: #5b21b6;
-  --status-purple-border: #ddd6fe;
+  --status-purple-bg: #fdf2f8;
+  --status-purple-text: #9d174d;
+  --status-purple-border: #fbcfe8;
 
   /* Layout & Radii */
   --sidebar-width: 232px;
@@ -55,29 +63,35 @@
   --radius-sm: 6px;
   --radius-md: 8px;
   --radius-lg: 10px;
-  --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.04);
-  --shadow-md: 0 4px 12px rgba(16, 24, 40, 0.08);
+  --shadow-sm: 0 1px 2px rgba(23, 33, 49, 0.04);
+  --shadow-md: 0 6px 18px rgba(23, 33, 49, 0.08);
 }
 
 [data-theme='dark'] {
-  --bg-app: #0f1216;
-  --bg-surface: #161b22;
-  --bg-surface-subtle: #1c222b;
-  --bg-surface-hover: #232a35;
-  --bg-sidebar: #13171d;
+  --bg-app: #111310;
+  --bg-surface: #181b16;
+  --bg-surface-subtle: #20241d;
+  --bg-surface-hover: #292e25;
+  --bg-sidebar: #141712;
 
-  --text-primary: #f3f4f6;
-  --text-secondary: #b0b8c4;
-  --text-muted: #7d8590;
-  --text-on-accent: #091312;
+  --text-primary: #f3f4ef;
+  --text-secondary: #b9beb0;
+  --text-muted: #888e7f;
+  --text-on-accent: #0f1308;
 
-  --border-color: #262d37;
-  --border-strong: #374151;
+  --border-color: #2b3026;
+  --border-strong: #3d4435;
 
-  --accent: #2dd4bf;
-  --accent-hover: #5eead4;
-  --accent-subtle: rgba(45, 212, 191, 0.12);
-  --accent-border: rgba(45, 212, 191, 0.35);
+  --accent: #a3b84c;
+  --accent-hover: #b5ca5e;
+  --accent-subtle: rgba(163, 184, 76, 0.14);
+  --accent-border: rgba(163, 184, 76, 0.35);
+
+  --action-blue: #3b82f6;
+  --action-blue-hover: #60a5fa;
+  --action-rose: #fb7185;
+  --action-rose-subtle: rgba(244, 63, 94, 0.14);
+  --invoice-navy: #0f172a;
 
   --status-success-bg: rgba(16, 185, 129, 0.14);
   --status-success-text: #6ee7b7;
@@ -99,10 +113,10 @@
   --status-neutral-text: #d1d5db;
   --status-neutral-border: rgba(156, 163, 175, 0.25);
 
-  --status-purple-bg: rgba(139, 92, 246, 0.14);
-  --status-purple-text: #c4b5fd;
-  --status-purple-border: rgba(139, 92, 246, 0.3);
+  --status-purple-bg: rgba(236, 72, 153, 0.14);
+  --status-purple-text: #f9a8d4;
+  --status-purple-border: rgba(236, 72, 153, 0.3);
 
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.28);
-  --shadow-md: 0 4px 14px rgba(0, 0, 0, 0.4);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 6px 18px rgba(0, 0, 0, 0.45);
 }

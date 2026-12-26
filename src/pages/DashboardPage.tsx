@@ -17,10 +17,13 @@ import type {
   StaffMember,
 } from '../types/clinic';
 import {
+  DEFAULT_KHR_RATE,
+  formatCurrency,
   formatDateDdMmYyyy,
-  formatThaiPhone,
-  formatThb,
+  formatKhr,
+  formatPhone,
 } from '../utils/format';
+import type { CurrencyCode } from '../utils/format';
 import './DashboardPage.css';
 
 const STATUS_META: Record<
@@ -43,6 +46,7 @@ export function DashboardPage() {
   const [followUps, setFollowUps] = useState<FollowUpItem[]>([]);
   const [staffMap, setStaffMap] = useState<Record<string, StaffMember>>({});
   const [catalogMap, setCatalogMap] = useState<Record<string, ServiceItem>>({});
+  const [currency, setCurrency] = useState<CurrencyCode>('USD');
   const [loading, setLoading] = useState(true);
 
   const loadDashboard = useCallback(async () => {
@@ -109,16 +113,29 @@ export function DashboardPage() {
         <div className="kpi-card">
           <div className="kpi-top">
             <span>Revenue Today</span>
-            <span className="kpi-icon accent">
-              <Banknote size={15} />
-            </span>
+            <button
+              type="button"
+              className="btn btn-sm"
+              style={{ height: 22, padding: '0 7px', fontSize: 11 }}
+              onClick={() =>
+                setCurrency((prev) => (prev === 'USD' ? 'KHR' : 'USD'))
+              }
+              title="Toggle USD / KHR display"
+            >
+              <Banknote size={12} />
+              {currency}
+            </button>
           </div>
           <div className="kpi-value mono">
-            {formatThb(summary.revenueTodayThb)}
+            {formatCurrency(summary.revenueTodayUsd, currency)}
           </div>
           <div className="kpi-sub">
-            {summary.transactionsTodayCount} completed checkout
-            {summary.transactionsTodayCount === 1 ? '' : 's'}
+            {summary.transactionsTodayCount} checkouts ·{' '}
+            <span className="mono">
+              {currency === 'USD'
+                ? formatKhr(summary.revenueTodayUsd * DEFAULT_KHR_RATE)
+                : formatCurrency(summary.revenueTodayUsd, 'USD')}
+            </span>
           </div>
         </div>
 
@@ -200,7 +217,7 @@ export function DashboardPage() {
                               {apt.patientName}
                             </span>
                             <span className="patient-cell-phone mono">
-                              {formatThaiPhone(apt.patientPhone)}
+                              {formatPhone(apt.patientPhone)}
                             </span>
                           </div>
                         </td>
@@ -293,7 +310,7 @@ export function DashboardPage() {
                       <span className="compact-item-title">
                         {fu.patientName}{' '}
                         <span className="compact-item-sub mono">
-                          · {formatThaiPhone(fu.patientPhone)}
+                          · {formatPhone(fu.patientPhone)}
                         </span>
                       </span>
                       <span className="compact-item-sub">{fu.reason}</span>

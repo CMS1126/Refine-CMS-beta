@@ -45,12 +45,13 @@ export function LoginPage() {
       </button>
 
       <div className="login-card">
-        <div className="login-header">
-          <div className="login-brand-mark">R</div>
-          <div>
-            <h1 className="login-title">Refine Clinic CMS</h1>
-            <p className="login-subtitle">Bangkok · Internal Staff Sign In</p>
+        <div className="login-banner" />
+        <div className="login-brand-wrap">
+          <div className="login-brand-badge">
+            <span className="login-brand-mark">R</span>
           </div>
+          <h1 className="login-title">Refine Aesthetics</h1>
+          <p className="login-subtitle">Clinic Management System · Staff Sign In</p>
         </div>
 
         <form className="login-form" onSubmit={handleSubmit}>
@@ -58,7 +59,7 @@ export function LoginPage() {
 
           <div className="form-field">
             <label className="form-label" htmlFor="login-email">
-              Staff Email
+              Phone or Email
             </label>
             <input
               id="login-email"
@@ -82,7 +83,7 @@ export function LoginPage() {
               className="form-input"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="Enter password"
+              placeholder="••••••••"
               required
               autoComplete="current-password"
             />
@@ -90,7 +91,7 @@ export function LoginPage() {
 
           <button type="submit" className="btn btn-primary login-submit">
             <Lock size={14} />
-            Sign In
+            Sign In to Dashboard
           </button>
         </form>
 

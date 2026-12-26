@@ -1,8 +1,36 @@
+export type CurrencyCode = 'USD' | 'KHR';
+
+export const DEFAULT_KHR_RATE = 4100;
+
 /**
- * Format a number as Thai Baht (THB), e.g. ฿12,500
+ * Format an amount in USD, e.g. $120.00
  */
-export function formatThb(amount: number): string {
-  return `฿${Math.round(amount).toLocaleString('en-US')}`;
+export function formatUsd(amount: number): string {
+  return `$${amount.toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
+
+/**
+ * Format an amount in Cambodian Riel (KHR), e.g. 492,000 ៛
+ */
+export function formatKhr(amountKhr: number): string {
+  return `${Math.round(amountKhr).toLocaleString('en-US')} ៛`;
+}
+
+/**
+ * Format an amount in the requested currency (USD or KHR)
+ */
+export function formatCurrency(
+  amountUsd: number,
+  currency: CurrencyCode = 'USD',
+  khrRate: number = DEFAULT_KHR_RATE
+): string {
+  if (currency === 'KHR') {
+    return formatKhr(amountUsd * khrRate);
+  }
+  return formatUsd(amountUsd);
 }
 
 /**
@@ -17,11 +45,11 @@ export function formatDateDdMmYyyy(isoDate: string): string {
 }
 
 /**
- * Get today's date in YYYY-MM-DD (Asia/Bangkok)
+ * Get today's date in YYYY-MM-DD (UTC+7 Indochina Time)
  */
-export function getTodayBangkokIso(): string {
+export function getTodayIso(): string {
   const formatter = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Bangkok',
+    timeZone: 'Asia/Phnom_Penh',
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
@@ -29,16 +57,19 @@ export function getTodayBangkokIso(): string {
   return formatter.format(new Date());
 }
 
+/** Alias kept for backwards compatibility */
+export const getTodayBangkokIso = getTodayIso;
+
 /**
- * Format a Thai phone number cleanly if 9 or 10 digits are provided
+ * Format phone number cleanly if 9 or 10 digits
  */
-export function formatThaiPhone(phone: string): string {
+export function formatPhone(phone: string): string {
   const digits = phone.replace(/\D/g, '');
   if (digits.length === 10 && digits.startsWith('0')) {
     return `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`;
   }
-  if (digits.length === 9 && digits.startsWith('02')) {
-    return `${digits.slice(0, 2)}-${digits.slice(2, 5)}-${digits.slice(5)}`;
+  if (digits.length === 9 && digits.startsWith('0')) {
+    return `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`;
   }
   return phone;
 }

@@ -36,8 +36,8 @@ export function Sidebar({ open, onClose }: SidebarProps) {
         <div className="sidebar-brand">
           <div className="brand-mark">R</div>
           <div className="brand-text">
-            <span className="brand-name">Refine Clinic</span>
-            <span className="brand-sub">Bangkok · Internal CMS</span>
+            <span className="brand-name">Refine Aesthetics</span>
+            <span className="brand-sub">Clinic OS · Internal</span>
           </div>
         </div>
 
@@ -66,7 +66,7 @@ export function Sidebar({ open, onClose }: SidebarProps) {
           </div>
           <div className="sidebar-footer-row">
             <span>Currency</span>
-            <span className="mono">THB (฿)</span>
+            <span className="mono">USD ($) · KHR (៛)</span>
           </div>
         </div>
       </aside>

@@ -7,9 +7,9 @@ import type {
   ServiceItem,
   StaffMember,
 } from '../../types/clinic';
-import { getTodayBangkokIso } from '../../utils/format';
+import { getTodayIso } from '../../utils/format';
 
-const TODAY = getTodayBangkokIso();
+const TODAY = getTodayIso();
 
 export const mockStaff: StaffMember[] = [
   {
@@ -57,7 +57,7 @@ export const mockCatalog: ServiceItem[] = [
     id: 'srv-1',
     name: 'Pico Laser Brightening',
     category: 'treatment',
-    priceThb: 4500,
+    priceUsd: 130,
     durationMinutes: 45,
     active: true,
   },
@@ -65,7 +65,7 @@ export const mockCatalog: ServiceItem[] = [
     id: 'srv-2',
     name: 'Botox Forehead & Glabella (50U)',
     category: 'treatment',
-    priceThb: 8900,
+    priceUsd: 250,
     durationMinutes: 30,
     linkedInventoryId: 'inv-1',
     active: true,
@@ -74,7 +74,7 @@ export const mockCatalog: ServiceItem[] = [
     id: 'srv-3',
     name: 'Ultraformer III Full Face (400 lines)',
     category: 'treatment',
-    priceThb: 14900,
+    priceUsd: 420,
     durationMinutes: 60,
     active: true,
   },
@@ -82,7 +82,7 @@ export const mockCatalog: ServiceItem[] = [
     id: 'srv-4',
     name: 'HydraGlow Facial',
     category: 'treatment',
-    priceThb: 2800,
+    priceUsd: 80,
     durationMinutes: 60,
     linkedInventoryId: 'inv-3',
     active: true,
@@ -91,7 +91,7 @@ export const mockCatalog: ServiceItem[] = [
     id: 'srv-5',
     name: 'Skin Booster Mesotherapy (2cc)',
     category: 'treatment',
-    priceThb: 6500,
+    priceUsd: 185,
     durationMinutes: 40,
     linkedInventoryId: 'inv-2',
     active: true,
@@ -100,7 +100,7 @@ export const mockCatalog: ServiceItem[] = [
     id: 'srv-6',
     name: 'Gentle Barrier Repair Serum 30ml',
     category: 'product',
-    priceThb: 1450,
+    priceUsd: 42,
     linkedInventoryId: 'inv-4',
     active: true,
   },
@@ -221,7 +221,7 @@ export const mockInventory: InventoryItem[] = [
     unit: 'vial',
     stockQty: 3,
     reorderLevel: 5,
-    unitCostThb: 4200,
+    unitCostUsd: 120,
     expiryDate: '2027-04-30',
   },
   {
@@ -231,7 +231,7 @@ export const mockInventory: InventoryItem[] = [
     unit: 'syringe',
     stockQty: 4,
     reorderLevel: 6,
-    unitCostThb: 2100,
+    unitCostUsd: 60,
     expiryDate: '2027-02-15',
   },
   {
@@ -241,7 +241,7 @@ export const mockInventory: InventoryItem[] = [
     unit: 'bottle',
     stockQty: 9,
     reorderLevel: 4,
-    unitCostThb: 950,
+    unitCostUsd: 28,
     expiryDate: '2027-08-20',
   },
   {
@@ -251,8 +251,8 @@ export const mockInventory: InventoryItem[] = [
     unit: 'bottle',
     stockQty: 2,
     reorderLevel: 5,
-    unitCostThb: 650,
-    retailPriceThb: 1450,
+    unitCostUsd: 18,
+    retailPriceUsd: 42,
     expiryDate: '2027-06-10',
   },
   {
@@ -262,7 +262,7 @@ export const mockInventory: InventoryItem[] = [
     unit: 'jar',
     stockQty: 7,
     reorderLevel: 3,
-    unitCostThb: 780,
+    unitCostUsd: 22,
     expiryDate: '2027-05-01',
   },
 ];
@@ -270,53 +270,55 @@ export const mockInventory: InventoryItem[] = [
 export const mockTransactions: PosTransaction[] = [
   {
     id: 'tx-1',
-    receiptNumber: 'RC-20261226-001',
+    receiptNumber: 'INV-20261226-001',
     patientId: 'pat-1',
     patientName: 'Kanyawee Srisai',
+    currency: 'USD',
     items: [
       {
         serviceId: 'srv-1',
         name: 'Pico Laser Brightening',
         category: 'treatment',
         quantity: 1,
-        unitPriceThb: 4500,
+        unitPriceUsd: 130,
       },
       {
         serviceId: 'srv-6',
         name: 'Gentle Barrier Repair Serum 30ml',
         category: 'product',
         quantity: 1,
-        unitPriceThb: 1450,
+        unitPriceUsd: 42,
       },
     ],
-    subtotalThb: 5950,
-    discountThb: 0,
-    totalThb: 5950,
-    payments: [{ method: 'transfer', amountThb: 5950 }],
+    subtotalUsd: 172,
+    discountUsd: 0,
+    totalUsd: 172,
+    payments: [{ method: 'aba', amountUsd: 172 }],
     commissionStaffId: 'stf-1',
-    commissionThb: 675,
+    commissionUsd: 19.5,
     createdAt: `${TODAY}T11:20:00+07:00`,
   },
   {
     id: 'tx-2',
-    receiptNumber: 'RC-20261226-002',
+    receiptNumber: 'INV-20261226-002',
     patientId: 'pat-2',
     patientName: 'Thanawat Charoen',
+    currency: 'USD',
     items: [
       {
         serviceId: 'srv-2',
         name: 'Botox Forehead & Glabella (50U)',
         category: 'treatment',
         quantity: 1,
-        unitPriceThb: 8900,
+        unitPriceUsd: 250,
       },
     ],
-    subtotalThb: 8900,
-    discountThb: 500,
-    totalThb: 8400,
-    payments: [{ method: 'card', amountThb: 8400 }],
+    subtotalUsd: 250,
+    discountUsd: 15,
+    totalUsd: 235,
+    payments: [{ method: 'card', amountUsd: 235 }],
     commissionStaffId: 'stf-1',
-    commissionThb: 1260,
+    commissionUsd: 35.25,
     createdAt: `${TODAY}T12:05:00+07:00`,
   },
 ];

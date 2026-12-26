@@ -2,8 +2,8 @@
 
 ## Current Status
 - **Active Branch:** `rebuild-v1`
-- **Completed:** M0 (Repo & Foundation), M1 (App Shell), M2 (Dashboard)
-- **Next:** M3 (Patients)
+- **Completed:** M0 (Repo & Foundation), M1 (App Shell), M2 (Dashboard), Login & Reference Theme/Currency Alignment
+- **Next:** M3 (Patients Directory & 8-Tab Patient Details), M4 (Appointments), M5 (Invoices / POS), M6 (StaffList & Performance), M7 (Services & Inventory), M8 (Reports & Settings)
 
 ---
 
@@ -14,21 +14,12 @@
   - Created `rebuild-v1` branch.
   - Added `.gitignore`, `.env.example`, `README.md`, `AGENTS.md`, and `docs/PROGRESS.md`.
   - Scaffolded Vite + React + TypeScript project with `react-router-dom` and `lucide-react`.
+
+### M1 & M2 — App Shell, Login & Dashboard
+- **Done:**
+  - Built `AuthContext` + `LoginPage` with warm cream-to-sage gradient, `Refine Aesthetics` monogram badge, `#5C6927` olive CTA, and clickable demo credentials.
+  - Built `AppShell` with **left sidebar** navigation, `Header` (date, active staff badge, light/dark toggle, sign out), and `ThemeContext`.
+  - Built `DashboardPage` with Today's Appointments, Revenue Today (`USD $` / `KHR ៛` toggle), Low Stock Alerts, and Follow-ups Due.
 - **Decisions:**
-  - Plain CSS with CSS custom properties (`src/styles/tokens.css`, `src/styles/global.css`) instead of Tailwind or component libraries.
-  - Neutral slate palette with one teal accent (`#0F766E` light / `#2DD4BF` dark).
-  - Service layer (`src/services/`) uses async interfaces so mock implementations can be swapped for Supabase later without changing UI components.
-
-### M1 — App Shell
-- **Done:**
-  - Built `AppShell`, `Sidebar`, `Header`, and `ThemeContext` (light/dark mode persisted in `localStorage`).
-  - Configured `react-router-dom` routes for all 7 modules (`/`, `/patients`, `/appointments`, `/pos`, `/packages`, `/inventory`, `/reports`).
-  - Added clinic hours (`10:00 – 20:00`), `THB (฿)` currency indicator, `dd/mm/yyyy` Bangkok date, and staff role view selector in header.
-
-### M2 — Dashboard
-- **Done:**
-  - Implemented `DashboardPage` backed by `services.dashboard`, `services.appointments`, `services.staff`, and `services.catalog`.
-  - Added 4 KPI cards: Today's Appointments, Revenue Today (`THB`), Low Stock Alerts, and Follow-ups Due.
-  - Added Today's Appointments table with inline status updates (7 statuses, no `room` field).
-  - Added Low Stock Alerts list and Follow-ups Due list with "Done" completion action.
-  - Verified `npm run build` and live preview in light and dark modes.
+  - Adopted the reference **Refine Aesthetics** warm cream (`#F7F6F1`) + olive-green (`#5C6927`) + operational blue (`#2563EB`) palette, while keeping navigation on the left sidebar.
+  - Switched currency to **USD (`$`)** and **KHR (`៛`)** (`1 USD = 4,100 KHR`), English-only UI.

@@ -4,7 +4,7 @@ import type {
   FollowUpItem,
   InventoryItem,
 } from '../../types/clinic';
-import { getTodayBangkokIso } from '../../utils/format';
+import { getTodayIso } from '../../utils/format';
 import type { IDashboardService } from '../types';
 import {
   mockAppointments,
@@ -15,7 +15,7 @@ import {
 
 export const mockDashboardService: IDashboardService = {
   async getSummary(): Promise<DashboardSummary> {
-    const today = getTodayBangkokIso();
+    const today = getTodayIso();
     const todaysAppointments = mockAppointments.filter((a) => a.date === today);
     const activePatients = todaysAppointments.filter(
       (a) => a.status === 'checked_in' || a.status === 'in_treatment'
@@ -23,7 +23,7 @@ export const mockDashboardService: IDashboardService = {
     const todaysTx = mockTransactions.filter((t) =>
       t.createdAt.startsWith(today)
     );
-    const revenueTodayThb = todaysTx.reduce((sum, t) => sum + t.totalThb, 0);
+    const revenueTodayUsd = todaysTx.reduce((sum, t) => sum + t.totalUsd, 0);
     const lowStock = mockInventory.filter((i) => i.stockQty <= i.reorderLevel);
     const dueFollowUps = mockFollowUps.filter((f) => !f.completed);
 
@@ -31,7 +31,7 @@ export const mockDashboardService: IDashboardService = {
       todayDate: today,
       appointmentsTodayCount: todaysAppointments.length,
       checkedInOrInTreatmentCount: activePatients.length,
-      revenueTodayThb,
+      revenueTodayUsd,
       transactionsTodayCount: todaysTx.length,
       lowStockCount: lowStock.length,
       followUpsDueCount: dueFollowUps.length,
@@ -39,7 +39,7 @@ export const mockDashboardService: IDashboardService = {
   },
 
   async getTodayAppointments(): Promise<Appointment[]> {
-    const today = getTodayBangkokIso();
+    const today = getTodayIso();
     return mockAppointments
       .filter((a) => a.date === today)
       .sort((a, b) => a.time.localeCompare(b.time));

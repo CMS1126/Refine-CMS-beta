@@ -1,3 +1,5 @@
+import type { CurrencyCode } from '../utils/format';
+
 export type StaffRole = 'front_desk' | 'therapist' | 'doctor' | 'manager';
 
 export interface StaffMember {
@@ -67,7 +69,7 @@ export interface ServiceItem {
   id: string;
   name: string;
   category: ServiceCategory;
-  priceThb: number;
+  priceUsd: number;
   durationMinutes?: number;
   linkedInventoryId?: string;
   active: boolean;
@@ -79,7 +81,7 @@ export interface PatientPackage {
   packageName: string;
   totalSessions: number;
   remainingSessions: number;
-  purchasePriceThb: number;
+  purchasePriceUsd: number;
   purchasedAt: string; // YYYY-MM-DD
   expiresAt?: string; // YYYY-MM-DD
 }
@@ -91,16 +93,16 @@ export interface InventoryItem {
   unit: string;
   stockQty: number;
   reorderLevel: number;
-  unitCostThb: number;
-  retailPriceThb?: number;
+  unitCostUsd: number;
+  retailPriceUsd?: number;
   expiryDate?: string; // YYYY-MM-DD
 }
 
-export type PaymentMethod = 'cash' | 'card' | 'transfer';
+export type PaymentMethod = 'cash' | 'aba' | 'acleda' | 'wing' | 'card' | 'transfer';
 
 export interface PaymentSplit {
   method: PaymentMethod;
-  amountThb: number;
+  amountUsd: number;
 }
 
 export interface PosLineItem {
@@ -108,7 +110,7 @@ export interface PosLineItem {
   name: string;
   category: ServiceCategory;
   quantity: number;
-  unitPriceThb: number;
+  unitPriceUsd: number;
 }
 
 export interface PosTransaction {
@@ -116,13 +118,14 @@ export interface PosTransaction {
   receiptNumber: string;
   patientId?: string;
   patientName: string;
+  currency: CurrencyCode;
   items: PosLineItem[];
-  subtotalThb: number;
-  discountThb: number;
-  totalThb: number;
+  subtotalUsd: number;
+  discountUsd: number;
+  totalUsd: number;
   payments: PaymentSplit[];
   commissionStaffId?: string;
-  commissionThb?: number;
+  commissionUsd?: number;
   createdAt: string; // ISO string
 }
 
@@ -140,7 +143,7 @@ export interface DashboardSummary {
   todayDate: string; // YYYY-MM-DD
   appointmentsTodayCount: number;
   checkedInOrInTreatmentCount: number;
-  revenueTodayThb: number;
+  revenueTodayUsd: number;
   transactionsTodayCount: number;
   lowStockCount: number;
   followUpsDueCount: number;
