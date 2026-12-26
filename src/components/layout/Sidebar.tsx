@@ -1,10 +1,11 @@
 import {
   BarChart3,
   CalendarDays,
-  CreditCard,
+  FileText,
   LayoutDashboard,
   Package,
-  Ticket,
+  Settings,
+  Sparkles,
   Users,
 } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
@@ -17,11 +18,12 @@ interface SidebarProps {
 const NAV_ITEMS = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/appointments', label: 'Appointments', icon: CalendarDays },
-  { to: '/patients', label: 'Patients', icon: Users },
-  { to: '/pos', label: 'POS / Checkout', icon: CreditCard },
-  { to: '/packages', label: 'Packages', icon: Ticket },
+  { to: '/invoices', label: 'Invoices', icon: FileText },
+  { to: '/staff', label: 'StaffList', icon: Users },
+  { to: '/services', label: 'Services', icon: Sparkles },
   { to: '/inventory', label: 'Inventory', icon: Package },
   { to: '/reports', label: 'Reports', icon: BarChart3 },
+  { to: '/settings', label: 'Settings', icon: Settings },
 ];
 
 export function Sidebar({ open, onClose }: SidebarProps) {
@@ -42,7 +44,7 @@ export function Sidebar({ open, onClose }: SidebarProps) {
         </div>
 
         <nav className="sidebar-nav" aria-label="Primary navigation">
-          <div className="nav-section-label">Operations</div>
+          <div className="nav-section-label">Menu</div>
           {NAV_ITEMS.map(({ to, label, icon: Icon, end }) => (
             <NavLink
               key={to}

@@ -308,7 +308,7 @@ export function PatientsPage() {
                         <button
                           type="button"
                           className="patient-link"
-                          onClick={() => navigate(`/patients/${patient.id}`)}
+                          onClick={() => navigate(`/patient/${patient.id}`)}
                         >
                           {patient.name}
                         </button>
@@ -400,10 +400,26 @@ export function PatientsPage() {
                           <button
                             type="button"
                             className="btn btn-sm btn-blue"
-                            onClick={() => navigate(`/patients/${patient.id}`)}
+                            onClick={() => navigate(`/invoices?charge=${patient.id}`)}
+                          >
+                            Charge
+                          </button>
+
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            onClick={() => navigate(`/patient/${patient.id}?tab=invoices`)}
+                          >
+                            Inv History
+                          </button>
+
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            onClick={() => navigate(`/patient/${patient.id}`)}
                           >
                             <Eye size={13} />
-                            Profile
+                            View Details
                           </button>
 
                           <button

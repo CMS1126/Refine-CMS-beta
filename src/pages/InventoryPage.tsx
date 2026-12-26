@@ -7,8 +7,16 @@ import { services } from '../services';
 import type { InventoryItem, ServiceCategory, ServiceItem } from '../types/clinic';
 import { formatDateDdMmYyyy, formatUsd } from '../utils/format';
 
-export function InventoryPage() {
-  const [tab, setTab] = useState<'inventory' | 'services'>('inventory');
+export function InventoryPage({
+  initialTab = 'inventory',
+}: {
+  initialTab?: 'inventory' | 'services';
+}) {
+  const [tab, setTab] = useState<'inventory' | 'services'>(initialTab);
+
+  useEffect(() => {
+    setTab(initialTab);
+  }, [initialTab]);
   const [items, setItems] = useState<InventoryItem[]>([]);
   const [catalog, setCatalog] = useState<ServiceItem[]>([]);
   const [search, setSearch] = useState('');

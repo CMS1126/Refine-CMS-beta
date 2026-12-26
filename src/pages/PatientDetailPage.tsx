@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { DatePicker } from '../components/ui/DatePicker';
 import { Modal } from '../components/ui/Modal';
 import { useAuth } from '../context/AuthContext';
@@ -48,7 +48,7 @@ type DetailTab =
 const TABS: Array<{ id: DetailTab; label: string }> = [
   { id: 'notes', label: 'Medical History / Notes' },
   { id: 'treatments', label: 'Treatment History' },
-  { id: 'records', label: 'Clinical Records' },
+  { id: 'records', label: 'Patient Records' },
   { id: 'invoices', label: 'Invoices' },
   { id: 'deposits', label: 'Deposits' },
   { id: 'prescriptions', label: 'Prescriptions' },
@@ -73,13 +73,17 @@ function computeAge(dobIso?: string): string {
 
 export function PatientDetailPage() {
   const { id } = useParams<{ id: string }>();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { user } = useAuth();
 
+  const initialTab = (searchParams.get('tab') as DetailTab) || 'notes';
   const [bundle, setBundle] = useState<PatientDetailBundle | null>(null);
   const [staff, setStaff] = useState<StaffMember[]>([]);
   const [catalog, setCatalog] = useState<ServiceItem[]>([]);
-  const [activeTab, setActiveTab] = useState<DetailTab>('notes');
+  const [activeTab, setActiveTab] = useState<DetailTab>(
+    TABS.some((t) => t.id === initialTab) ? initialTab : 'notes'
+  );
   const [loading, setLoading] = useState(true);
 
   // Notes & Allergies
@@ -160,7 +164,7 @@ export function PatientDetailPage() {
           <button
             type="button"
             className="btn btn-sm"
-            onClick={() => navigate('/patients')}
+            onClick={() => navigate('/')}
           >
             Back to Patients
           </button>
@@ -290,7 +294,7 @@ export function PatientDetailPage() {
           <button
             type="button"
             className="btn btn-sm"
-            onClick={() => navigate('/patients')}
+            onClick={() => navigate('/')}
           >
             <ArrowLeft size={14} />
             Back to Patients

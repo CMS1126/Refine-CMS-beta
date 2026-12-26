@@ -3,14 +3,14 @@ import { AppShell } from './components/layout/AppShell';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { AppointmentsPage } from './pages/AppointmentsPage';
-import { DashboardPage } from './pages/DashboardPage';
 import { InventoryPage } from './pages/InventoryPage';
 import { LoginPage } from './pages/LoginPage';
-import { PackagesPage } from './pages/PackagesPage';
 import { PatientDetailPage } from './pages/PatientDetailPage';
 import { PatientsPage } from './pages/PatientsPage';
 import { PosPage } from './pages/PosPage';
 import { ReportsPage } from './pages/ReportsPage';
+import { SettingsPage } from './pages/SettingsPage';
+import { StaffPage } from './pages/StaffPage';
 
 function AppRoutes() {
   const { user } = useAuth();
@@ -22,14 +22,16 @@ function AppRoutes() {
   return (
     <Routes>
       <Route element={<AppShell />}>
-        <Route path="/" element={<DashboardPage />} />
-        <Route path="/patients" element={<PatientsPage />} />
-        <Route path="/patients/:id" element={<PatientDetailPage />} />
+        <Route path="/" element={<PatientsPage />} />
+        <Route path="/patient/:id" element={<PatientDetailPage />} />
         <Route path="/appointments" element={<AppointmentsPage />} />
-        <Route path="/pos" element={<PosPage />} />
-        <Route path="/packages" element={<PackagesPage />} />
-        <Route path="/inventory" element={<InventoryPage />} />
+        <Route path="/invoices" element={<PosPage />} />
+        <Route path="/staff" element={<StaffPage />} />
+        <Route path="/staff/:id/performance" element={<StaffPage />} />
+        <Route path="/services" element={<InventoryPage initialTab="services" />} />
+        <Route path="/inventory" element={<InventoryPage initialTab="inventory" />} />
         <Route path="/reports" element={<ReportsPage />} />
+        <Route path="/settings" element={<SettingsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

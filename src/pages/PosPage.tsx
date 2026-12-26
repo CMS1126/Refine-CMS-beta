@@ -7,6 +7,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Modal } from '../components/ui/Modal';
 import { services } from '../services';
 import type {
@@ -30,7 +31,12 @@ import type { CurrencyCode } from '../utils/format';
 import './PosPage.css';
 
 export function PosPage() {
-  const [tab, setTab] = useState<'checkout' | 'invoices'>('checkout');
+  const [searchParams] = useSearchParams();
+  const chargePatientId = searchParams.get('charge') ?? '';
+
+  const [tab, setTab] = useState<'checkout' | 'invoices'>(
+    chargePatientId ? 'checkout' : 'invoices'
+  );
   const [catalog, setCatalog] = useState<ServiceItem[]>([]);
   const [patients, setPatients] = useState<Patient[]>([]);
   const [staff, setStaff] = useState<StaffMember[]>([]);
@@ -41,7 +47,7 @@ export function PosPage() {
   const [catFilter, setCatFilter] = useState<'all' | ServiceCategory>('all');
 
   // Cart state
-  const [selectedPatientId, setSelectedPatientId] = useState('');
+  const [selectedPatientId, setSelectedPatientId] = useState(chargePatientId);
   const [walkInName, setWalkInName] = useState('Walk-in Patient');
   const [currency, setCurrency] = useState<CurrencyCode>('USD');
   const [cart, setCart] = useState<PosLineItem[]>([]);

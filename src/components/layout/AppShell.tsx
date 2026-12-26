@@ -5,21 +5,24 @@ import { Header } from './Header';
 import { Sidebar } from './Sidebar';
 
 const ROUTE_TITLES: Record<string, string> = {
-  '/': 'Dashboard',
+  '/': 'Dashboard — Patient Directory',
   '/appointments': 'Appointments',
-  '/patients': 'Patients',
-  '/pos': 'POS / Checkout',
-  '/packages': 'Packages & Memberships',
+  '/invoices': 'Invoices',
+  '/staff': 'StaffList',
+  '/services': 'Services',
   '/inventory': 'Inventory',
   '/reports': 'Reports',
+  '/settings': 'Settings',
 };
 
 export function AppShell() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const { pathname } = useLocation();
-  const title = pathname.startsWith('/patients/')
-    ? 'Patient Profile'
-    : ROUTE_TITLES[pathname] ?? 'Refine Aesthetics';
+  let title = ROUTE_TITLES[pathname] ?? 'Refine Aesthetics';
+  if (pathname.startsWith('/patient/')) title = 'Patient Details';
+  else if (pathname.startsWith('/staff/') && pathname.endsWith('/performance')) {
+    title = 'Staff Performance';
+  }
 
   return (
     <div className="app-shell">
