@@ -17,6 +17,7 @@ import {
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { ChargeInvoiceModal } from '../components/modals/ChargeInvoiceModal';
 import { DatePicker } from '../components/ui/DatePicker';
 import { Modal } from '../components/ui/Modal';
 import { useAuth } from '../context/AuthContext';
@@ -119,6 +120,7 @@ export function PatientDetailPage() {
   const [payAmt, setPayAmt] = useState('0');
   const [payMethod, setPayMethod] = useState<PaymentMethod>('aba');
   const [payBy, setPayBy] = useState('');
+  const [chargeOpen, setChargeOpen] = useState(false);
 
   // Clinical Record Modal
   const [recordOpen, setRecordOpen] = useState(false);
@@ -479,7 +481,7 @@ export function PatientDetailPage() {
             <button
               type="button"
               className="btn btn-sm btn-blue"
-              onClick={() => navigate(`/invoices?charge=${patient.id}`)}
+              onClick={() => setChargeOpen(true)}
             >
               <DollarSign size={13} />
               Charge/Bill
@@ -846,7 +848,7 @@ export function PatientDetailPage() {
                   <button
                     type="button"
                     className="btn btn-sm btn-blue"
-                    onClick={() => navigate(`/invoices?charge=${patient.id}`)}
+                    onClick={() => setChargeOpen(true)}
                   >
                     <Plus size={13} />
                     Create Invoice
@@ -1496,6 +1498,19 @@ export function PatientDetailPage() {
           </div>
         </form>
       </Modal>
+
+      <ChargeInvoiceModal
+        open={chargeOpen}
+        onClose={() => setChargeOpen(false)}
+        patient={patient}
+        staff={staff}
+        catalog={catalog}
+        receivedByName={user?.name ?? 'Staff'}
+        onSaved={(msg) => {
+          void loadBundle();
+          showToast(msg);
+        }}
+      />
     </div>
   );
 }

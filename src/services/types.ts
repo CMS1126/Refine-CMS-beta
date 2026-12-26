@@ -119,10 +119,14 @@ export interface CreateCheckoutInput {
   items: PosLineItem[];
   subtotalUsd: number;
   discountUsd: number;
+  taxUsd?: number;
   totalUsd: number;
   payments: PaymentSplit[];
   commissionStaffId?: string;
   commissionUsd?: number;
+  receivedBy?: string;
+  invoiceDate?: string;
+  invoiceTime?: string;
 }
 
 export interface IPosService {

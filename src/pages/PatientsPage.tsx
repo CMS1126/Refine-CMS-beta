@@ -6,6 +6,7 @@ import {
   DollarSign,
   Eye,
   Filter,
+  ImagePlus,
   Pen,
   Pin,
   Plus,
@@ -18,6 +19,7 @@ import {
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { ChargeInvoiceModal } from '../components/modals/ChargeInvoiceModal';
 import { DatePicker } from '../components/ui/DatePicker';
 import { Modal } from '../components/ui/Modal';
 import { useAuth } from '../context/AuthContext';
@@ -88,6 +90,7 @@ export function PatientsPage() {
   const [regPackage, setRegPackage] = useState(false);
   const [regConsent, setRegConsent] = useState(true);
   const [regNotes, setRegNotes] = useState('');
+  const [regPhotoName, setRegPhotoName] = useState('');
   const [regDate, setRegDate] = useState(getTodayIso());
 
   // Notes Modal (Notebook)
@@ -97,6 +100,7 @@ export function PatientsPage() {
   const [noteDate, setNoteDate] = useState(getTodayIso());
   const [noteTitle, setNoteTitle] = useState('');
   const [newNoteText, setNewNoteText] = useState('');
+  const [noteAttachName, setNoteAttachName] = useState('');
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
 
   // Quick Appointment Modal
@@ -117,6 +121,9 @@ export function PatientsPage() {
   const [payReceivedBy, setPayReceivedBy] = useState('');
   const [payDate, setPayDate] = useState(getTodayIso());
   const [payMethod, setPayMethod] = useState<PaymentMethod>('aba');
+
+  // Charge / Invoice Modal
+  const [chargePatient, setChargePatient] = useState<Patient | null>(null);
 
   // Share Modal
   const [shareTarget, setShareTarget] = useState<{
@@ -533,7 +540,7 @@ export function PatientsPage() {
                           <button
                             type="button"
                             className="btn pill-charge"
-                            onClick={() => navigate(`/invoices?charge=${patient.id}`)}
+                            onClick={() => setChargePatient(patient)}
                           >
                             <DollarSign size={13} />
                             Charge
@@ -754,6 +761,23 @@ export function PatientsPage() {
             />
           </div>
 
+          <div className="form-group" style={{ gridColumn: '1 / -1' }}>
+            <label>Profile Photo</label>
+            <label
+              className="btn"
+              style={{ width: 'fit-content', cursor: 'pointer' }}
+            >
+              <ImagePlus size={14} />
+              {regPhotoName || 'Upload Profile Photo'}
+              <input
+                type="file"
+                accept="image/*"
+                style={{ display: 'none' }}
+                onChange={(e) => setRegPhotoName(e.target.files?.[0]?.name ?? '')}
+              />
+            </label>
+          </div>
+
           <label className="checkbox-row" style={{ gridColumn: '1 / -1' }}>
             <input
               type="checkbox"
@@ -828,6 +852,31 @@ export function PatientsPage() {
                 value={newNoteText}
                 onChange={(e) => setNewNoteText(e.target.value)}
               />
+            </div>
+            <div className="form-group">
+              <label>Attachment (Optional)</label>
+              <label
+                style={{
+                  border: '1.5px dashed var(--border-color)',
+                  borderRadius: 10,
+                  padding: '10px 12px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  cursor: 'pointer',
+                  fontSize: 12.5,
+                  color: 'var(--text-muted)',
+                }}
+              >
+                <ImagePlus size={15} />
+                {noteAttachName || 'Click to upload image or file'}
+                <input
+                  type="file"
+                  accept="image/*,.pdf"
+                  style={{ display: 'none' }}
+                  onChange={(e) => setNoteAttachName(e.target.files?.[0]?.name ?? '')}
+                />
+              </label>
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
               <button
@@ -1299,6 +1348,19 @@ export function PatientsPage() {
           <span className="mono">{deleteTarget?.code}</span>)?
         </p>
       </Modal>
+
+      <ChargeInvoiceModal
+        open={Boolean(chargePatient)}
+        onClose={() => setChargePatient(null)}
+        patient={chargePatient}
+        staff={staff}
+        catalog={catalog}
+        receivedByName={user?.name ?? 'Staff'}
+        onSaved={(msg) => {
+          void loadData();
+          showToast(msg);
+        }}
+      />
     </div>
   );
 }
