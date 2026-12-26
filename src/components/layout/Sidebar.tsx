@@ -1,0 +1,75 @@
+import {
+  BarChart3,
+  CalendarDays,
+  CreditCard,
+  LayoutDashboard,
+  Package,
+  Ticket,
+  Users,
+} from 'lucide-react';
+import { NavLink } from 'react-router-dom';
+
+interface SidebarProps {
+  open: boolean;
+  onClose: () => void;
+}
+
+const NAV_ITEMS = [
+  { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
+  { to: '/appointments', label: 'Appointments', icon: CalendarDays },
+  { to: '/patients', label: 'Patients', icon: Users },
+  { to: '/pos', label: 'POS / Checkout', icon: CreditCard },
+  { to: '/packages', label: 'Packages', icon: Ticket },
+  { to: '/inventory', label: 'Inventory', icon: Package },
+  { to: '/reports', label: 'Reports', icon: BarChart3 },
+];
+
+export function Sidebar({ open, onClose }: SidebarProps) {
+  return (
+    <>
+      <div
+        className={`sidebar-backdrop ${open ? 'open' : ''}`}
+        onClick={onClose}
+        aria-hidden="true"
+      />
+      <aside className={`sidebar ${open ? 'open' : ''}`}>
+        <div className="sidebar-brand">
+          <div className="brand-mark">R</div>
+          <div className="brand-text">
+            <span className="brand-name">Refine Clinic</span>
+            <span className="brand-sub">Bangkok · Internal CMS</span>
+          </div>
+        </div>
+
+        <nav className="sidebar-nav" aria-label="Primary navigation">
+          <div className="nav-section-label">Operations</div>
+          {NAV_ITEMS.map(({ to, label, icon: Icon, end }) => (
+            <NavLink
+              key={to}
+              to={to}
+              end={end}
+              onClick={onClose}
+              className={({ isActive }) =>
+                `nav-item ${isActive ? 'active' : ''}`
+              }
+            >
+              <Icon size={16} strokeWidth={1.9} />
+              <span>{label}</span>
+            </NavLink>
+          ))}
+        </nav>
+
+        <div className="sidebar-footer">
+          <div className="sidebar-footer-row">
+            <span>Hours</span>
+            <span className="mono">10:00 – 20:00</span>
+          </div>
+          <div className="sidebar-footer-row">
+            <span>Currency</span>
+            <span className="mono">THB (฿)</span>
+          </div>
+        </div>
+      </aside>
+    </>
+  );
+}
