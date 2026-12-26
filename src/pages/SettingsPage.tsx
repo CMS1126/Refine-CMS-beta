@@ -11,7 +11,8 @@ import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { services } from '../services';
-import type { ClinicSettings } from '../types/clinic';
+import type { ClinicSettings, Gender } from '../types/clinic';
+import { parseSpreadsheetFile, pickField } from '../utils/excelImport';
 
 const VISIBILITY_ITEMS: Array<{
   key: keyof ClinicSettings['uiVisibility'];
@@ -412,7 +413,33 @@ export function SettingsPage() {
               type="file"
               accept=".csv,.xlsx,.xls"
               style={{ display: 'none' }}
-              onChange={() => showToast('Patients file queued for import (mock)')}
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                const rows = await parseSpreadsheetFile(file);
+                let imported = 0;
+                for (const r of rows) {
+                  const name = pickField(r, ['Full Name', 'Name', 'Patient Name', 'patient_name', 'full_name']);
+                  if (!name) continue;
+                  const phone = pickField(r, ['Phone', 'Phone Number', 'phone', 'phone_number']) || '-';
+                  const address = pickField(r, ['Address', 'address']);
+                  const genderRaw = pickField(r, ['Gender', 'gender']).toLowerCase();
+                  const gender: Gender =
+                    genderRaw.startsWith('m') ? 'Male' : genderRaw.startsWith('o') ? 'Other' : 'Female';
+                  await services.patients.create({
+                    name,
+                    phone,
+                    address: address || undefined,
+                    gender,
+                    allergies: [],
+                    consentSigned: true,
+                  });
+                  imported += 1;
+                }
+                setPatientCount((c) => c + imported);
+                e.target.value = '';
+                showToast(`Imported ${imported} patient(s) from ${file.name}`);
+              }}
             />
           </label>
         </div>

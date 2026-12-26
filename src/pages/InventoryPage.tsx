@@ -18,6 +18,7 @@ import { DatePicker } from '../components/ui/DatePicker';
 import { Modal } from '../components/ui/Modal';
 import { services } from '../services';
 import type { InventoryItem, ServiceItem } from '../types/clinic';
+import { parseSpreadsheetFile, pickField } from '../utils/excelImport';
 import { formatDateDdMmYyyy, formatUsd } from '../utils/format';
 
 interface InventoryPageProps {
@@ -359,7 +360,30 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
                     type="file"
                     accept=".csv,.xlsx,.xls"
                     style={{ display: 'none' }}
-                    onChange={() => showToast('Services file queued for import (mock)')}
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      const rows = await parseSpreadsheetFile(file);
+                      let imported = 0;
+                      for (const r of rows) {
+                        const name = pickField(r, ['Name', 'Service Name', 'name', 'service_name']);
+                        if (!name) continue;
+                        const category = pickField(r, ['Category', 'category']) || 'other';
+                        const price = Number(pickField(r, ['Price USD', 'Price', 'Base Price', 'price'])) || 0;
+                        const description = pickField(r, ['Description', 'description']) || undefined;
+                        await services.inventory.addServiceItem({
+                          name,
+                          category,
+                          priceUsd: price,
+                          description,
+                          active: true,
+                        });
+                        imported += 1;
+                      }
+                      await loadData();
+                      e.target.value = '';
+                      showToast(`Imported ${imported} service(s) from ${file.name}`);
+                    }}
                   />
                 </label>
                 <button type="button" className="btn btn-blue" onClick={openAddService}>
@@ -717,7 +741,40 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
                   type="file"
                   accept=".csv,.xlsx,.xls"
                   style={{ display: 'none' }}
-                  onChange={() => showToast('Inventory file queued for import (mock)')}
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    const rows = await parseSpreadsheetFile(file);
+                    let imported = 0;
+                    for (const r of rows) {
+                      const name = pickField(r, ['Name', 'Item Name', 'name', 'item_name']);
+                      if (!name) continue;
+                      const sku = pickField(r, ['SKU', 'sku']) || '—';
+                      const category = pickField(r, ['Category', 'category']) || undefined;
+                      const stockQty = Number(pickField(r, ['Stock', 'Stock Count', 'stock_qty'])) || 0;
+                      const reorderLevel = Number(pickField(r, ['Reorder', 'Low Stock Alert', 'reorder_level'])) || 1;
+                      const unitCostUsd = Number(pickField(r, ['Cost', 'Unit Cost', 'unit_cost'])) || 0;
+                      const retailPriceUsd = Number(pickField(r, ['Sell', 'Selling Price', 'retail_price'])) || 0;
+                      const supplier = pickField(r, ['Supplier', 'supplier']) || undefined;
+                      const expiryDate = pickField(r, ['Expiry', 'Expiry Date', 'expiry_date']) || undefined;
+                      await services.inventory.createItem({
+                        sku,
+                        name,
+                        category,
+                        unit: 'unit',
+                        stockQty,
+                        reorderLevel,
+                        unitCostUsd,
+                        retailPriceUsd,
+                        supplier,
+                        expiryDate,
+                      });
+                      imported += 1;
+                    }
+                    await loadData();
+                    e.target.value = '';
+                    showToast(`Imported ${imported} inventory item(s) from ${file.name}`);
+                  }}
                 />
               </label>
               <button type="button" className="btn btn-blue" onClick={openAddItem}>

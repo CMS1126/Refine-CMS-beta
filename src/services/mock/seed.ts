@@ -16,6 +16,7 @@ import type {
   TreatmentRecord,
 } from '../../types/clinic';
 import { getTodayIso } from '../../utils/format';
+import { FULL_MOCK_CATALOG, FULL_MOCK_INVENTORY } from './catalogData';
 
 const TODAY = getTodayIso();
 
@@ -99,72 +100,7 @@ export const mockStaff: StaffMember[] = [
   },
 ];
 
-export const mockCatalog: ServiceItem[] = [
-  {
-    id: 'srv-1',
-    name: 'Pico Laser Brightening',
-    category: 'laser',
-    priceUsd: 130,
-    durationMinutes: 45,
-    description: 'Full face toning pass 1064nm',
-    active: true,
-  },
-  {
-    id: 'srv-2',
-    name: 'Botox Forehead & Glabella (50U)',
-    category: 'botox',
-    priceUsd: 250,
-    durationMinutes: 30,
-    description: 'Allergan / Botulax 50U',
-    linkedInventoryId: 'inv-1',
-    active: true,
-  },
-  {
-    id: 'srv-3',
-    name: 'Ultraformer III Full Face (400 lines)',
-    category: 'laser',
-    priceUsd: 420,
-    durationMinutes: 60,
-    description: 'HIFU lifting & contouring',
-    active: true,
-  },
-  {
-    id: 'srv-4',
-    name: 'HydraGlow Facial',
-    category: 'spa',
-    priceUsd: 80,
-    durationMinutes: 60,
-    linkedInventoryId: 'inv-3',
-    active: true,
-  },
-  {
-    id: 'srv-5',
-    name: 'Skin Booster Mesotherapy (2cc)',
-    category: 'skinbooster',
-    priceUsd: 185,
-    durationMinutes: 40,
-    description: 'Rejuran / HA booster 2ml',
-    linkedInventoryId: 'inv-2',
-    active: true,
-  },
-  {
-    id: 'srv-6',
-    name: 'Gentle Barrier Repair Serum 30ml',
-    category: 'other',
-    priceUsd: 42,
-    linkedInventoryId: 'inv-4',
-    active: true,
-  },
-  {
-    id: 'srv-7',
-    name: '9D Face Lift Package (10 Sessions)',
-    category: 'package',
-    priceUsd: 549,
-    durationMinutes: 60,
-    description: 'Includes LED + soothing mask',
-    active: true,
-  },
-];
+export const mockCatalog: ServiceItem[] = [...FULL_MOCK_CATALOG];
 
 export const mockPatients: Patient[] = [
   {
@@ -442,82 +378,7 @@ export const mockAppointments: Appointment[] = [
   },
 ];
 
-export const mockInventory: InventoryItem[] = [
-  {
-    id: 'inv-1',
-    sku: 'BTX-100U',
-    name: 'Botulinum Toxin Type A (100U Vial)',
-    category: 'Botox',
-    unit: 'vial',
-    stockQty: 3,
-    reorderLevel: 5,
-    unitCostUsd: 120,
-    retailPriceUsd: 250,
-    supplier: 'Allergan Cambodia',
-    expiryDate: '2027-04-30',
-    stockHistory: [
-      { id: 'sh-1', dateTime: '2026-12-01 10:15', qtyAdded: 5, newExpiry: '2027-04-30', notes: 'Batch #AL-409' },
-    ],
-  },
-  {
-    id: 'inv-2',
-    sku: 'SKB-2CC',
-    name: 'Hyaluronic Skin Booster 2ml Syringe',
-    category: 'Skinbooster',
-    unit: 'syringe',
-    stockQty: 4,
-    reorderLevel: 6,
-    unitCostUsd: 60,
-    retailPriceUsd: 185,
-    supplier: 'Rejuran Asia',
-    expiryDate: '2027-02-15',
-    stockHistory: [
-      { id: 'sh-2', dateTime: '2026-12-10 14:30', qtyAdded: 6, newExpiry: '2027-02-15', notes: 'Cold chain verified' },
-    ],
-  },
-  {
-    id: 'inv-3',
-    sku: 'HYD-SOL',
-    name: 'HydraGlow Peel Solution 500ml',
-    category: 'Skincare',
-    unit: 'bottle',
-    stockQty: 9,
-    reorderLevel: 4,
-    unitCostUsd: 28,
-    retailPriceUsd: 65,
-    supplier: 'DermLab Supply',
-    expiryDate: '2027-08-20',
-  },
-  {
-    id: 'inv-4',
-    sku: 'RET-BAR30',
-    name: 'Gentle Barrier Repair Serum 30ml',
-    category: 'Skincare',
-    unit: 'bottle',
-    stockQty: 2,
-    reorderLevel: 5,
-    unitCostUsd: 18,
-    retailPriceUsd: 42,
-    supplier: 'DermLab Supply',
-    expiryDate: '2027-06-10',
-    seasonalDiscountPercent: 10,
-    seasonalDiscountStart: '2026-12-01',
-    seasonalDiscountEnd: '2026-12-31',
-  },
-  {
-    id: 'inv-5',
-    sku: 'NUMB-500',
-    name: 'Topical Lidocaine Cream 500g',
-    category: 'Supplement',
-    unit: 'jar',
-    stockQty: 7,
-    reorderLevel: 3,
-    unitCostUsd: 22,
-    retailPriceUsd: 45,
-    supplier: 'MedSupply Co.',
-    expiryDate: '2027-05-01',
-  },
-];
+export const mockInventory: InventoryItem[] = [...FULL_MOCK_INVENTORY];
 
 export const mockTransactions: PosTransaction[] = [
   {
