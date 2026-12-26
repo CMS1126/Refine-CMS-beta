@@ -8,6 +8,7 @@ import { LoginPage } from './pages/LoginPage';
 import { PatientDetailPage } from './pages/PatientDetailPage';
 import { PatientsPage } from './pages/PatientsPage';
 import { PlaceholderPage } from './pages/PlaceholderPage';
+import { PosPage } from './pages/PosPage';
 
 function AppRoutes() {
   const { user } = useAuth();
@@ -23,16 +24,7 @@ function AppRoutes() {
         <Route path="/patients" element={<PatientsPage />} />
         <Route path="/patients/:id" element={<PatientDetailPage />} />
         <Route path="/appointments" element={<AppointmentsPage />} />
-        <Route
-          path="/pos"
-          element={
-            <PlaceholderPage
-              title="POS / Checkout"
-              milestone="Milestone 5"
-              description="Cart for treatments, packages, and products with split payment (cash, card, transfer), discounts, receipt, and staff commission tag."
-            />
-          }
-        />
+        <Route path="/pos" element={<PosPage />} />
         <Route
           path="/packages"
           element={

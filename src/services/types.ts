@@ -11,12 +11,15 @@ import type {
   PatientNote,
   PatientPackage,
   PaymentMethod,
+  PaymentSplit,
+  PosLineItem,
   PosTransaction,
   Prescription,
   ServiceItem,
   StaffMember,
   TreatmentRecord,
 } from '../types/clinic';
+import type { CurrencyCode } from '../utils/format';
 
 export interface PatientOverviewRow {
   patient: Patient;
@@ -103,6 +106,21 @@ export interface IPatientService {
   ): Promise<PosTransaction>;
 }
 
+export interface CreateCheckoutInput {
+  patientId?: string;
+  patientName: string;
+  currency: CurrencyCode;
+  items: PosLineItem[];
+  subtotalUsd: number;
+  discountUsd: number;
+  totalUsd: number;
+  payments: PaymentSplit[];
+  commissionStaffId?: string;
+  commissionUsd?: number;
+}
+
 export interface IPosService {
+  listAll(): Promise<PosTransaction[]>;
   listTodayTransactions(): Promise<PosTransaction[]>;
+  createCheckout(input: CreateCheckoutInput): Promise<PosTransaction>;
 }

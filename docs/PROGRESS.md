@@ -2,8 +2,8 @@
 
 ## Current Status
 - **Active Branch:** `rebuild-v1`
-- **Completed:** M0 (Repo & Foundation), M1 (App Shell), M2 (Dashboard), M3 (Patients Directory & 8-Tab Patient Details), M4 (Appointments List & Calendar)
-- **Next:** M5 (POS / Invoices & Checkout), M6 (Packages & StaffList), M7 (Services & Inventory), M8 (Reports & Settings)
+- **Completed:** M0, M1, M2, M3 (Patients), M4 (Appointments), M5 (POS / Checkout & Invoices)
+- **Next:** M6 (Packages & Memberships), M7 (Inventory), M8 (Reports & Staff/Settings)
 
 ---
 
@@ -19,7 +19,9 @@
 - **Done:** `Modal`, custom `DatePicker` (`dd/mm/yyyy`), `mockPatientService`, `PatientsPage`, and `PatientDetailPage` with 4 summary cards and all 8 sub-tabs + dark-navy printable invoice modal.
 
 ### M4 — Appointments (List & Calendar)
+- **Done:** `AppointmentsPage` with List & Calendar (`Day` 10:00–20:00, `Week`, `Month`), provider & status filters, inline Notes modal, and New Appointment modal (`Existing Patient` vs `New Patient` toggle, custom `DatePicker`, no `room` field).
+
+### M5 — POS / Checkout & Invoices Directory
 - **Done:**
-  - Extended `mockAppointmentService` with `listAll`, `updateNotes`, and `remove`.
-  - Built `AppointmentsPage` (`/appointments`) with **List View** and **Calendar View** (`Day` 10:00–20:00, `Week`, `Month`), provider filter, 7-status color filter & legend, and inline Notes modal.
-  - Built **New Appointment** modal with `"Existing Patient"` (searchable dropdown by name/phone) vs `"New Patient"` (single `Name` field) toggle, custom dropdown calendar `DatePicker`, and only `Name`, `Phone`, `Date`, `Time` required (no `room` field anywhere).
+  - Implemented `mockPosService` (`listAll`, `listTodayTransactions`, `createCheckout`).
+  - Built `PosPage` (`/pos`) with **New Checkout (POS)** (catalog filter, cart, discount, staff commission tag, split payments across Cash/ABA/ACLEDA/Wing/Card, USD/KHR currency toggle, dark-navy receipt modal) and **Invoices Directory** (search, paid/partial filter, view receipt).
