@@ -7,7 +7,7 @@ import type {
 } from '../../types/clinic';
 import { getTodayIso } from '../../utils/format';
 import { mockCatalog, mockInventory, mockStockUsageLogs, mockTransactions } from './seed';
-import { saveMockList, STORAGE_KEYS } from './storage';
+import { saveMockList, STORAGE_KEYS, uid } from './storage';
 
 const customServiceCategories: string[] = [];
 const customInventoryCategories: string[] = [
@@ -81,12 +81,12 @@ export const mockInventoryService = {
     const cleanBatch = batchNumber?.trim() || undefined;
     const item: InventoryItem = {
       ...rest,
-      id: `inv-${Date.now()}`,
+      id: uid('inv'),
       batches:
         rest.stockQty > 0 && cleanBatch
           ? [
               {
-                id: `bat-${Date.now()}`,
+                id: uid('bat'),
                 batchNumber: cleanBatch,
                 qtyRemaining: rest.stockQty,
                 unitCostUsd: rest.unitCostUsd,
@@ -98,7 +98,7 @@ export const mockInventoryService = {
       stockHistory: rest.stockQty > 0
         ? [
             {
-              id: `sh-${Date.now()}`,
+              id: uid('sh'),
               dateTime: nowStr,
               qtyAdded: rest.stockQty,
               unitCostUsd: rest.unitCostUsd,
@@ -178,7 +178,7 @@ export const mockInventoryService = {
     }
 
     const entry: StockHistoryEntry = {
-      id: `sh-${Date.now()}`,
+      id: uid('sh'),
       dateTime: nowStr,
       qtyAdded: qtyToAdd,
       unitCostUsd: unitCostUsd !== undefined && Number.isFinite(unitCostUsd) && unitCostUsd >= 0 ? unitCostUsd : undefined,
@@ -410,7 +410,7 @@ export const mockInventoryService = {
   },
 
   async addServiceItem(input: Omit<ServiceItem, 'id'>): Promise<ServiceItem> {
-    const srv: ServiceItem = { ...input, id: `srv-${Date.now()}` };
+    const srv: ServiceItem = { ...input, id: uid('srv') };
     mockCatalog.unshift(srv);
     saveMockList(STORAGE_KEYS.catalog, mockCatalog);
     return { ...srv };

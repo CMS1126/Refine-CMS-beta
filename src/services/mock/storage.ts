@@ -8,6 +8,11 @@ export const STORAGE_KEYS = {
   catalog: 'refine_mock_catalog_v2',
   inventory: 'refine_mock_inventory_v1',
   stockUsage: 'refine_mock_stock_usage_v1',
+  appointments: 'refine_mock_appointments_v1',
+  prescriptions: 'refine_mock_prescriptions_v1',
+  deposits: 'refine_mock_deposits_v1',
+  documents: 'refine_mock_documents_v1',
+  treatments: 'refine_mock_treatments_v1',
 } as const;
 
 export function loadMockList<T>(key: string, fallback: T[]): T[] {
@@ -27,4 +32,10 @@ export function saveMockList<T>(key: string, items: T[]): void {
   } catch {
     // Ignore storage quota errors
   }
+}
+
+let _uidSeq = 0;
+export function uid(prefix: string): string {
+  _uidSeq += 1;
+  return `${prefix}-${Date.now()}-${_uidSeq}`;
 }

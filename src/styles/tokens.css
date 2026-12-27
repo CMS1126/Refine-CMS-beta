@@ -1,24 +1,24 @@
 :root {
-  /* Typography */
+  /* Typography — Unified Inter (+ Kantumruy Pro for Khmer) */
   --font-sans: 'Inter', 'Kantumruy Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --font-serif: 'Playfair Display', 'Kantumruy Pro', Georgia, Cambria, 'Times New Roman', serif;
-  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-serif: 'Inter', 'Kantumruy Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'Inter', 'Kantumruy Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 
-  /* Reference Light Mode Palette */
-  --bg-app: #f9fafb;
+  /* Refine Aesthetics Luxury Clinical Light Mode */
+  --bg-app: #f7f6f1;
   --bg-surface: #ffffff;
-  --bg-surface-subtle: #f7f3f5;
-  --bg-surface-hover: #f3f4f6;
-  --bg-sidebar: #ffffff;
+  --bg-surface-subtle: #f3f1ea;
+  --bg-surface-hover: #ece9e0;
+  --bg-sidebar: #fbfaf7;
 
-  --text-primary: #26222a;
-  --text-secondary: #4b5563;
-  --text-muted: #73687e;
+  --text-primary: #1e221b;
+  --text-secondary: #4a5045;
+  --text-muted: #767d6f;
   --text-on-accent: #ffffff;
 
-  --border-color: #e5e7eb;
-  --border-lapeau: #ebe0e5;
-  --border-strong: #d1d5db;
+  --border-color: #e6e3da;
+  --border-lapeau: #e9e1e4;
+  --border-strong: #d3cec2;
 
   /* LaPeau / Reference Rose-Pink & Lavender Tokens */
   --lapeau-primary: #e06c9c;
@@ -80,25 +80,25 @@
   --radius-lg: 12px;
   --radius-xl: 16px;
   --radius-2xl: 24px;
-  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-  --shadow-md: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 4px 10px -6px rgba(0, 0, 0, 0.06);
+  --shadow-sm: 0 1px 3px 0 rgba(28, 32, 22, 0.05), 0 1px 2px -1px rgba(28, 32, 22, 0.04);
+  --shadow-md: 0 12px 28px -6px rgba(28, 32, 22, 0.1), 0 4px 12px -4px rgba(28, 32, 22, 0.05);
 }
 
 [data-theme='dark'] {
-  --bg-app: #111310;
-  --bg-surface: #181b16;
-  --bg-surface-subtle: #20241d;
-  --bg-surface-hover: #292e25;
-  --bg-sidebar: #141712;
+  --bg-app: #0e110d;
+  --bg-surface: #161a14;
+  --bg-surface-subtle: #1d221a;
+  --bg-surface-hover: #262c22;
+  --bg-sidebar: #121510;
 
-  --text-primary: #f3f4ef;
-  --text-secondary: #b9beb0;
-  --text-muted: #888e7f;
+  --text-primary: #f2f4ee;
+  --text-secondary: #bec4b5;
+  --text-muted: #8a9281;
   --text-on-accent: #0f1308;
 
-  --border-color: #2b3026;
-  --border-lapeau: #362c32;
-  --border-strong: #3d4435;
+  --border-color: #283024;
+  --border-lapeau: #342c31;
+  --border-strong: #3a4534;
 
   --lapeau-primary: #f472b6;
   --lapeau-primary-hover: #ec4899;

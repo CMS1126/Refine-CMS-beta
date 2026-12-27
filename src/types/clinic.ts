@@ -392,6 +392,7 @@ export interface ClinicSettings {
   phone: string;
   address: string;
   logoDataUrl?: string;
+  logoHeightPx?: number;
   defaultCommissionRate: number;
   invoicePrefix: string;
   invoiceSequenceStart: number;

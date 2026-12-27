@@ -114,11 +114,14 @@ export const mockPatientService: IPatientService = {
   async create(
     input: Omit<Patient, 'id' | 'code' | 'createdAt'>
   ): Promise<Patient> {
-    const nextNum = mockPatients.length + 1;
+    const maxCodeNum = mockPatients.reduce((max, p) => {
+      const n = Number(p.code.replace(/\D/g, '')) || 0;
+      return n > max ? n : max;
+    }, 0);
     const created: Patient = {
       ...input,
       id: nextId('pat'),
-      code: `P${String(nextNum).padStart(4, '0')}`,
+      code: `P${String(maxCodeNum + 1).padStart(4, '0')}`,
       createdAt: getTodayIso(),
     };
     mockPatients.unshift(created);
@@ -131,6 +134,27 @@ export const mockPatientService: IPatientService = {
     if (!target) throw new Error(`Patient ${patientId} not found`);
     Object.assign(target, patch);
     saveMockList(STORAGE_KEYS.patients, mockPatients);
+
+    if (patch.name) {
+      let txUpdated = false;
+      for (const tx of mockTransactions) {
+        if (tx.patientId === patientId && tx.patientName !== target.name) {
+          tx.patientName = target.name;
+          txUpdated = true;
+        }
+      }
+      if (txUpdated) saveMockList(STORAGE_KEYS.transactions, mockTransactions);
+
+      let aptUpdated = false;
+      for (const apt of mockAppointments) {
+        if (apt.patientId === patientId && apt.patientName !== target.name) {
+          apt.patientName = target.name;
+          aptUpdated = true;
+        }
+      }
+      if (aptUpdated) saveMockList(STORAGE_KEYS.appointments, mockAppointments);
+    }
+
     return { ...target };
   },
 
@@ -148,6 +172,31 @@ export const mockPatientService: IPatientService = {
       mockPatients.splice(idx, 1);
       saveMockList(STORAGE_KEYS.patients, mockPatients);
     }
+    // Cancel any unpaid pending invoices for this patient (refills deducted stock)
+    const unpaidIds = mockTransactions
+      .filter((t) => t.patientId === patientId && t.paidUsd <= 0)
+      .map((t) => t.id);
+    for (const invId of unpaidIds) {
+      await this.deleteInvoice(invId);
+    }
+    // Clean up associated patient records
+    const prune = <T extends { patientId?: string }>(arr: T[], key: string) => {
+      let removed = false;
+      for (let i = arr.length - 1; i >= 0; i -= 1) {
+        if (arr[i].patientId === patientId) {
+          arr.splice(i, 1);
+          removed = true;
+        }
+      }
+      if (removed) saveMockList(key, arr);
+    };
+    prune(mockPatientNotes, STORAGE_KEYS.notes);
+    prune(mockClinicalRecords, STORAGE_KEYS.clinicalRecords);
+    prune(mockPatientPackages, STORAGE_KEYS.packages);
+    prune(mockAppointments, STORAGE_KEYS.appointments);
+    prune(mockPrescriptions, STORAGE_KEYS.prescriptions);
+    prune(mockDocuments, STORAGE_KEYS.documents);
+    prune(mockTreatmentHistory, STORAGE_KEYS.treatments);
   },
 
   async listNotes(patientId: string): Promise<PatientNote[]> {
@@ -214,12 +263,16 @@ export const mockPatientService: IPatientService = {
   ): Promise<TreatmentRecord> {
     const rec: TreatmentRecord = { ...input, id: nextId('tr') };
     mockTreatmentHistory.unshift(rec);
+    saveMockList(STORAGE_KEYS.treatments, mockTreatmentHistory);
     return { ...rec };
   },
 
   async deleteTreatment(treatmentId: string): Promise<void> {
     const idx = mockTreatmentHistory.findIndex((t) => t.id === treatmentId);
-    if (idx !== -1) mockTreatmentHistory.splice(idx, 1);
+    if (idx !== -1) {
+      mockTreatmentHistory.splice(idx, 1);
+      saveMockList(STORAGE_KEYS.treatments, mockTreatmentHistory);
+    }
   },
 
   async deleteInvoice(invoiceId: string): Promise<void> {
@@ -329,12 +382,14 @@ export const mockPatientService: IPatientService = {
   ): Promise<Prescription> {
     const rx: Prescription = { ...input, id: nextId('rx') };
     mockPrescriptions.unshift(rx);
+    saveMockList(STORAGE_KEYS.prescriptions, mockPrescriptions);
     return { ...rx };
   },
 
   async addDeposit(input: Omit<DepositRecord, 'id'>): Promise<DepositRecord> {
     const dep: DepositRecord = { ...input, id: nextId('dep') };
     mockDeposits.unshift(dep);
+    saveMockList(STORAGE_KEYS.deposits, mockDeposits);
     return { ...dep };
   },
 
@@ -343,6 +398,7 @@ export const mockPatientService: IPatientService = {
   ): Promise<PatientDocument> {
     const doc: PatientDocument = { ...input, id: nextId('doc') };
     mockDocuments.unshift(doc);
+    saveMockList(STORAGE_KEYS.documents, mockDocuments);
     return { ...doc };
   },
 

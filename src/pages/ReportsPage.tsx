@@ -2,6 +2,8 @@ import {
   Activity,
   Calendar,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   ChevronUp,
   CreditCard,
   DollarSign,
@@ -17,10 +19,13 @@ import {
   Sparkles,
   Target,
   Trash2,
+  TrendingDown,
+  TrendingUp,
   User,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import * as XLSX from 'xlsx';
 import { DatePicker } from '../components/ui/DatePicker';
 import { useLanguage } from '../context/LanguageContext';
 import { services } from '../services';
@@ -138,7 +143,7 @@ export function ReportsPage() {
       const d = t.createdAt.slice(0, 10);
       if (dayFrom && d < dayFrom) return false;
       if (dayTo && d > dayTo) return false;
-      if (filterYear && !d.startsWith(filterYear)) return false;
+      if (!dayFrom && !dayTo && filterYear && !d.startsWith(filterYear)) return false;
       return true;
     });
   }, [transactions, dayFrom, dayTo, filterYear]);
@@ -204,7 +209,19 @@ export function ReportsPage() {
   );
   const monthComm = monthTx.reduce((s, t) => s + (t.commissionUsd ?? 0), 0);
   const monthGross = monthTx.reduce((s, t) => s + t.totalUsd, 0);
-  const monthNetProfit = Math.max(0, monthPaid - monthComm);
+  const monthCogs = useMemo(() => {
+    const invMap = new Map(inventory.map((it) => [it.id, it]));
+    return usageLogs
+      .filter((l) => l.date.startsWith(overviewMonth))
+      .reduce((s, l) => {
+        const inv = invMap.get(l.inventoryId);
+        if (!inv) return s;
+        const perBox = inv.unitsPerBox && inv.unitsPerBox > 1 ? inv.unitsPerBox : 1;
+        return s + l.qtyUsed * (inv.unitCostUsd / perBox);
+      }, 0);
+  }, [inventory, usageLogs, overviewMonth]);
+  const monthOpExTotal = (opExByMonth[overviewMonth] ?? []).reduce((s, e) => s + e.amountUsd, 0);
+  const monthNetProfit = monthPaid - monthComm - monthCogs - monthOpExTotal;
 
   const byDay = useMemo(() => {
     const m: Record<string, number> = {};
@@ -342,7 +359,7 @@ export function ReportsPage() {
           className={`tab-btn ${tab === 'financial' ? 'active' : ''}`}
           style={
             tab === 'financial'
-              ? { background: '#172131', color: '#ffffff' }
+              ? { background: '#5c6927', color: '#ffffff' }
               : undefined
           }
           onClick={() => setTab('financial')}
@@ -1128,6 +1145,118 @@ export function ReportsPage() {
         );
 
         const [yr, mo] = finMonth.split('-').map(Number);
+        const shiftMonth = (baseYm: string, delta: number): string => {
+          const [y, m] = baseYm.split('-').map(Number);
+          const dt = new Date(y, m - 1 + delta, 1);
+          return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
+        };
+
+        const computeMonthSummary = (ym: string) => {
+          const txs = transactions.filter((t) => t.createdAt.startsWith(ym));
+          const logs = usageLogs.filter((l) => l.date.startsWith(ym));
+          let rev = 0;
+          let disc = 0;
+          let comm = 0;
+          for (const t of txs) {
+            for (const it of t.items) rev += it.quantity * it.unitPriceUsd;
+            disc += (t.discountUsd ?? 0) + t.items.reduce((s, it) => s + (it.itemDiscountUsd ?? 0), 0);
+            comm += t.commissionUsd ?? 0;
+          }
+          const netRev = Math.max(0, rev - disc);
+          const cogs = logs.reduce((s, l) => s + l.qtyUsed * getUnitCost(invMap.get(l.inventoryId)), 0);
+          const opex = comm + (opExByMonth[ym] ?? []).reduce((s, e) => s + e.amountUsd, 0);
+          const gp = netRev - cogs;
+          const ni = gp - opex;
+          return { netRev, cogs, opex, gp, ni };
+        };
+
+        const prevYm = shiftMonth(finMonth, -1);
+        const prevSummary = computeMonthSummary(prevYm);
+        const calcDeltaPct = (curr: number, prev: number): number | null => {
+          if (prev === 0) return curr === 0 ? null : 100;
+          return ((curr - prev) / Math.abs(prev)) * 100;
+        };
+        const revDelta = calcDeltaPct(netSalesRevenue, prevSummary.netRev);
+        const gpDelta = calcDeltaPct(grossProfit, prevSummary.gp);
+        const expDelta = calcDeltaPct(totalOpEx, prevSummary.opex);
+        const niDelta = calcDeltaPct(netIncome, prevSummary.ni);
+
+        // 6-Month Trend Series (ending at finMonth)
+        const sixMonthSeries = [-5, -4, -3, -2, -1, 0].map((offset) => {
+          const ym = shiftMonth(finMonth, offset);
+          const [sy, sm] = ym.split('-').map(Number);
+          const shortLabel = new Date(sy, sm - 1, 1).toLocaleDateString('en-US', { month: 'short' });
+          const summary = computeMonthSummary(ym);
+          return { ym, shortLabel, ...summary };
+        });
+        const maxTrendVal = Math.max(
+          100,
+          ...sixMonthSeries.map((m) => Math.max(m.netRev, m.cogs + m.opex))
+        );
+
+        const handleExportFinancialXlsx = () => {
+          const rows: (string | number)[][] = [
+            ['Refine Aesthetics — Financial Statement (Profit & Loss)', '', ''],
+            ['Period', monthLabel, 'Currency: USD ($)'],
+            ['', '', ''],
+            ['Line Item', 'Amount (USD)', '% of Net Sales'],
+            ['I. REVENUE', '', ''],
+            ['  Treatments & Services Revenue', Number(treatmentRevenue.toFixed(2)), netSalesRevenue > 0 ? `${((treatmentRevenue / netSalesRevenue) * 100).toFixed(1)}%` : '0%'],
+            ['  Retail / POS Product Revenue', Number(productRevenue.toFixed(2)), netSalesRevenue > 0 ? `${((productRevenue / netSalesRevenue) * 100).toFixed(1)}%` : '0%'],
+            ['  Less: Discounts Given', Number((-totalDiscounts).toFixed(2)), grossSalesRevenue > 0 ? `${((totalDiscounts / grossSalesRevenue) * 100).toFixed(1)}%` : '0%'],
+            ['Net Sales Revenue', Number(netSalesRevenue.toFixed(2)), '100.0%'],
+            ['  Tax Collected', Number(totalTax.toFixed(2)), ''],
+            ['', '', ''],
+            ['II. COST OF GOODS SOLD (COGS)', '', ''],
+            ['  Service Bundle Consumables', Number(cogsBundles.toFixed(2)), ''],
+            ['  Direct POS Products Sold', Number(cogsDirectPos.toFixed(2)), ''],
+            ['  Manual Stock Usage / Adjustments', Number(cogsManual.toFixed(2)), ''],
+            ['Total Cost of Goods Sold', Number((-totalCogs).toFixed(2)), netSalesRevenue > 0 ? `${((totalCogs / netSalesRevenue) * 100).toFixed(1)}%` : '0%'],
+            ['GROSS PROFIT', Number(grossProfit.toFixed(2)), `${grossMarginPct.toFixed(1)}%`],
+            ['', '', ''],
+            ['III. OPERATING EXPENSES (OpEx)', '', ''],
+            ['  Staff Commissions', Number(totalCommissions.toFixed(2)), ''],
+            ...monthOpEx.map((e) => [`  ${e.label}`, Number(e.amountUsd.toFixed(2)), '']),
+            ['Total Operating Expenses', Number((-totalOpEx).toFixed(2)), netSalesRevenue > 0 ? `${((totalOpEx / netSalesRevenue) * 100).toFixed(1)}%` : '0%'],
+            ['NET INCOME (PROFIT / LOSS)', Number(netIncome.toFixed(2)), `${netMarginPct.toFixed(1)}%`],
+          ];
+          const ws = XLSX.utils.aoa_to_sheet(rows);
+          ws['!cols'] = [{ wch: 40 }, { wch: 18 }, { wch: 16 }];
+          const wb = XLSX.utils.book_new();
+          XLSX.utils.book_append_sheet(wb, ws, 'Profit & Loss');
+          XLSX.writeFile(wb, `Financial_Statement_${finMonth}.xlsx`);
+          showToast(`Exported Financial_Statement_${finMonth}.xlsx`);
+        };
+
+        const renderDeltaBadge = (delta: number | null, invertGood = false) => {
+          if (delta === null) {
+            return <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>— vs prev mo</span>;
+          }
+          const isGood = invertGood ? delta <= 0 : delta >= 0;
+          const color = isGood ? '#10b981' : '#f43f5e';
+          const Icon = delta >= 0 ? TrendingUp : TrendingDown;
+          return (
+            <span
+              className="mono"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 3,
+                fontSize: 11,
+                fontWeight: 700,
+                color,
+                background: isGood ? 'rgba(16, 185, 129, 0.12)' : 'rgba(244, 63, 94, 0.12)',
+                padding: '2px 6px',
+                borderRadius: 999,
+              }}
+            >
+              <Icon size={11} />
+              {delta >= 0 ? '+' : ''}
+              {delta.toFixed(1)}%
+            </span>
+          );
+        };
+
         const monthLabel =
           yr && mo
             ? new Date(yr, mo - 1, 1).toLocaleDateString('en-US', {
@@ -1138,54 +1267,84 @@ export function ReportsPage() {
 
         const rowStyle = { borderBottom: '1px solid var(--border-color)' };
         const sectionHeaderStyle = {
-          background: 'var(--bg-surface-subtle)',
+          background: 'rgba(92, 105, 39, 0.1)',
           fontWeight: 800,
-          fontSize: 12,
-          letterSpacing: '0.06em',
-          color: 'var(--text-primary)',
+          fontSize: 11.5,
+          letterSpacing: '0.07em',
+          color: '#7c8f32',
           textTransform: 'uppercase' as const,
         };
+        const barTotal = Math.max(netSalesRevenue, totalCogs + totalOpEx, 1);
+        const cogsPctBar = Math.min(100, (totalCogs / barTotal) * 100);
+        const opExPctBar = Math.min(100 - cogsPctBar, (totalOpEx / barTotal) * 100);
+        const netPctBar = netIncome > 0 ? Math.max(0, 100 - cogsPctBar - opExPctBar) : 0;
 
         return (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            {/* Header & Month Selector */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            {/* Compact Toolbar (Month Stepper + Export + Print) */}
             <div
-              className="card"
+              className="no-print"
               style={{
-                padding: '18px 22px',
                 display: 'flex',
                 flexWrap: 'wrap',
                 justifyContent: 'space-between',
                 alignItems: 'center',
-                gap: 14,
-                background: '#172131',
-                color: '#ffffff',
-                border: 'none',
+                gap: 10,
               }}
             >
-              <div>
-                <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.1em', opacity: 0.75 }}>
-                  REFINE AESTHETICS · {monthLabel.toUpperCase()}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                  <button
+                    type="button"
+                    className="btn btn-icon btn-sm"
+                    title="Previous Month"
+                    onClick={() => setFinMonth(shiftMonth(finMonth, -1))}
+                  >
+                    <ChevronLeft size={14} />
+                  </button>
+                  <input
+                    type="month"
+                    className="input mono"
+                    style={{ width: 150, height: 34 }}
+                    value={finMonth}
+                    onChange={(e) => setFinMonth(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-icon btn-sm"
+                    title="Next Month"
+                    onClick={() => setFinMonth(shiftMonth(finMonth, 1))}
+                  >
+                    <ChevronRight size={14} />
+                  </button>
                 </div>
-                <h3 className="serif" style={{ margin: '2px 0 0', fontSize: 24, fontWeight: 700, color: '#ffffff' }}>
-                  {t('Financial Statement')} ({t('Profit & Loss')})
-                </h3>
-                <div style={{ fontSize: 12.5, opacity: 0.78, marginTop: 2 }}>
-                  {finTx.length} invoices · {t('Prepared')} {formatDateDdMmYyyy(getTodayIso())}
-                </div>
+                {finMonth !== today.slice(0, 7) && (
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => setFinMonth(today.slice(0, 7))}
+                  >
+                    This Month
+                  </button>
+                )}
+                <span style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>
+                  {finTx.length} invoices · {formatDateDdMmYyyy(getTodayIso())}
+                </span>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                <input
-                  type="month"
-                  className="input mono"
-                  style={{ width: 160, background: 'rgba(255,255,255,0.12)', color: '#ffffff', borderColor: 'rgba(255,255,255,0.25)' }}
-                  value={finMonth}
-                  onChange={(e) => setFinMonth(e.target.value)}
-                />
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <button
                   type="button"
-                  className="btn"
-                  style={{ background: '#ffffff', color: '#172131', border: 'none' }}
+                  className="btn btn-sm"
+                  style={{ height: 34, padding: '0 12px' }}
+                  onClick={handleExportFinancialXlsx}
+                >
+                  <Download size={14} />
+                  Excel
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  style={{ height: 34, padding: '0 14px', borderColor: 'rgba(92, 105, 39, 0.45)', color: '#7c8f32' }}
                   onClick={() => window.print()}
                 >
                   <Printer size={14} />
@@ -1194,53 +1353,234 @@ export function ReportsPage() {
               </div>
             </div>
 
-            {/* 4 Executive KPI Cards */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
-              <div className="card" style={{ padding: 16 }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)' }}>
-                  {t('NET SALES REVENUE')}
+            {/* 4 Executive KPI Cards with MoM Trend Badges */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(205px, 1fr))', gap: 12 }}>
+              <div
+                className="card fin-kpi-card"
+                style={{
+                  padding: '15px 17px',
+                  borderTop: '3px solid #5c6927',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                  <span style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: '0.06em', color: 'var(--text-muted)' }}>
+                    {t('NET SALES REVENUE')}
+                  </span>
+                  {renderDeltaBadge(revDelta)}
                 </div>
-                <div className="mono" style={{ fontSize: 24, fontWeight: 800, marginTop: 6, color: 'var(--action-blue)' }}>
+                <div className="mono" style={{ fontSize: 25, fontWeight: 800, marginTop: 8, color: 'var(--text-primary)' }}>
                   {formatUsd(netSalesRevenue)}
                 </div>
-                <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 2 }}>
-                  {t('Cash In')}: {formatUsd(cashInflowsThisMonth)}
+                <div className="mono" style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 4 }}>
+                  {t('Cash In')}: <strong style={{ color: '#10b981' }}>{formatUsd(cashInflowsThisMonth)}</strong>
                 </div>
               </div>
 
-              <div className="card" style={{ padding: 16 }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)' }}>
-                  {t('GROSS PROFIT')}
+              <div
+                className="card fin-kpi-card"
+                style={{
+                  padding: '15px 17px',
+                  borderTop: '3px solid #10b981',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                  <span style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: '0.06em', color: 'var(--text-muted)' }}>
+                    {t('GROSS PROFIT')}
+                  </span>
+                  {renderDeltaBadge(gpDelta)}
                 </div>
-                <div className="mono" style={{ fontSize: 24, fontWeight: 800, marginTop: 6, color: grossProfit >= 0 ? '#059669' : '#e11d48' }}>
+                <div className="mono" style={{ fontSize: 25, fontWeight: 800, marginTop: 8, color: grossProfit >= 0 ? '#10b981' : '#f43f5e' }}>
                   {formatUsd(grossProfit)}
                 </div>
-                <div className="mono" style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 2 }}>
-                  {t('Margin')}: {grossMarginPct.toFixed(1)}%
+                <div className="mono" style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 4 }}>
+                  {t('Margin')}: <strong>{grossMarginPct.toFixed(1)}%</strong>
                 </div>
               </div>
 
-              <div className="card" style={{ padding: 16 }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)' }}>
-                  {t('TOTAL EXPENSES')}
+              <div
+                className="card fin-kpi-card"
+                style={{
+                  padding: '15px 17px',
+                  borderTop: '3px solid #f59e0b',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                  <span style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: '0.06em', color: 'var(--text-muted)' }}>
+                    {t('TOTAL EXPENSES')}
+                  </span>
+                  {renderDeltaBadge(expDelta, true)}
                 </div>
-                <div className="mono" style={{ fontSize: 24, fontWeight: 800, marginTop: 6, color: '#d97706' }}>
+                <div className="mono" style={{ fontSize: 25, fontWeight: 800, marginTop: 8, color: '#f59e0b' }}>
                   {formatUsd(totalOpEx)}
                 </div>
-                <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 2 }}>
-                  {t('COGS')}: {formatUsd(totalCogs)}
+                <div className="mono" style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 4 }}>
+                  {t('COGS')}: <strong>{formatUsd(totalCogs)}</strong>
                 </div>
               </div>
 
-              <div className="card" style={{ padding: 16, borderColor: netIncome >= 0 ? 'rgba(5, 150, 105, 0.4)' : 'rgba(225, 29, 72, 0.4)' }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)' }}>
-                  {t('NET INCOME')}
+              <div
+                className="card fin-kpi-card"
+                style={{
+                  padding: '15px 17px',
+                  borderTop: `3px solid ${netIncome >= 0 ? '#059669' : '#e11d48'}`,
+                  background: netIncome >= 0 ? 'rgba(16, 185, 129, 0.06)' : 'rgba(244, 63, 94, 0.06)',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                  <span style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: '0.06em', color: 'var(--text-muted)' }}>
+                    {t('NET INCOME')}
+                  </span>
+                  {renderDeltaBadge(niDelta)}
                 </div>
-                <div className="mono" style={{ fontSize: 24, fontWeight: 800, marginTop: 6, color: netIncome >= 0 ? '#059669' : '#e11d48' }}>
+                <div className="mono" style={{ fontSize: 25, fontWeight: 800, marginTop: 8, color: netIncome >= 0 ? '#10b981' : '#f43f5e' }}>
                   {formatUsd(netIncome)}
                 </div>
-                <div className="mono" style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 2 }}>
-                  {t('Net Margin')}: {netMarginPct.toFixed(1)}%
+                <div className="mono" style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 4 }}>
+                  {t('Net Margin')}: <strong>{netMarginPct.toFixed(1)}%</strong>
+                </div>
+              </div>
+            </div>
+
+            {/* Visual Analytics Row: 6-Month Trend Chart + Revenue Allocation */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))', gap: 14 }}>
+              {/* 6-Month Revenue vs Expenses Chart */}
+              <div className="card" style={{ padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                  <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-primary)' }}>
+                    6-Month Revenue vs Expenses
+                  </span>
+                  <div style={{ display: 'flex', gap: 10, fontSize: 11, color: 'var(--text-muted)' }}>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                      <span style={{ width: 8, height: 8, borderRadius: 2, background: '#6b7a2f' }} />
+                      Revenue
+                    </span>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                      <span style={{ width: 8, height: 8, borderRadius: 2, background: '#f59e0b' }} />
+                      Cost &amp; OpEx
+                    </span>
+                  </div>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 8, alignItems: 'end', height: 118, paddingTop: 10 }}>
+                  {sixMonthSeries.map((m) => {
+                    const revH = Math.max(4, Math.round((m.netRev / maxTrendVal) * 84));
+                    const expH = Math.max(4, Math.round(((m.cogs + m.opex) / maxTrendVal) * 84));
+                    const isSelected = m.ym === finMonth;
+                    return (
+                      <button
+                        key={m.ym}
+                        type="button"
+                        onClick={() => setFinMonth(m.ym)}
+                        title={`${m.ym} · Rev: ${formatUsd(m.netRev)} · Exp: ${formatUsd(m.cogs + m.opex)} · Net: ${formatUsd(m.ni)}`}
+                        style={{
+                          background: isSelected ? 'rgba(92, 105, 39, 0.12)' : 'transparent',
+                          border: isSelected ? '1px solid rgba(92, 105, 39, 0.45)' : '1px solid transparent',
+                          borderRadius: 8,
+                          padding: '6px 4px 4px',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
+                          gap: 6,
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4, height: 86 }}>
+                          <div
+                            style={{
+                              width: 12,
+                              height: revH,
+                              borderRadius: '4px 4px 2px 2px',
+                              background: '#6b7a2f',
+                              opacity: isSelected ? 1 : 0.65,
+                              transition: 'height 0.25s',
+                            }}
+                          />
+                          <div
+                            style={{
+                              width: 12,
+                              height: expH,
+                              borderRadius: '4px 4px 2px 2px',
+                              background: '#f59e0b',
+                              opacity: isSelected ? 1 : 0.65,
+                              transition: 'height 0.25s',
+                            }}
+                          />
+                        </div>
+                        <span
+                          className="mono"
+                          style={{
+                            fontSize: 11,
+                            fontWeight: isSelected ? 800 : 600,
+                            color: isSelected ? 'var(--text-primary)' : 'var(--text-muted)',
+                          }}
+                        >
+                          {m.shortLabel}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Revenue Allocation Card */}
+              <div className="card" style={{ padding: '16px 18px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 12 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-primary)' }}>
+                    {t('Revenue Allocation')} — {monthLabel}
+                  </span>
+                  <span className="mono" style={{ fontSize: 12, fontWeight: 700, color: '#10b981' }}>
+                    {netMarginPct.toFixed(1)}% Net
+                  </span>
+                </div>
+
+                <div
+                  style={{
+                    height: 16,
+                    borderRadius: 999,
+                    background: 'var(--bg-surface-subtle)',
+                    overflow: 'hidden',
+                    display: 'flex',
+                    border: '1px solid var(--border-color)',
+                  }}
+                >
+                  {cogsPctBar > 0 && (
+                    <div style={{ width: `${cogsPctBar}%`, background: '#f59e0b', transition: 'width 0.3s' }} />
+                  )}
+                  {opExPctBar > 0 && (
+                    <div style={{ width: `${opExPctBar}%`, background: '#6366f1', transition: 'width 0.3s' }} />
+                  )}
+                  {netPctBar > 0 && (
+                    <div style={{ width: `${netPctBar}%`, background: '#10b981', transition: 'width 0.3s' }} />
+                  )}
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+                  <div style={{ padding: '8px 10px', borderRadius: 8, background: 'var(--bg-surface-subtle)' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11, color: 'var(--text-muted)' }}>
+                      <span style={{ width: 8, height: 8, borderRadius: 2, background: '#f59e0b' }} />
+                      {t('COGS')}
+                    </div>
+                    <div className="mono" style={{ fontSize: 14, fontWeight: 700, marginTop: 3 }}>
+                      {formatUsd(totalCogs)}
+                    </div>
+                  </div>
+                  <div style={{ padding: '8px 10px', borderRadius: 8, background: 'var(--bg-surface-subtle)' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11, color: 'var(--text-muted)' }}>
+                      <span style={{ width: 8, height: 8, borderRadius: 2, background: '#6366f1' }} />
+                      OpEx
+                    </div>
+                    <div className="mono" style={{ fontSize: 14, fontWeight: 700, marginTop: 3 }}>
+                      {formatUsd(totalOpEx)}
+                    </div>
+                  </div>
+                  <div style={{ padding: '8px 10px', borderRadius: 8, background: 'var(--bg-surface-subtle)' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11, color: 'var(--text-muted)' }}>
+                      <span style={{ width: 8, height: 8, borderRadius: 2, background: '#10b981' }} />
+                      {t('NET INCOME')}
+                    </div>
+                    <div className="mono" style={{ fontSize: 14, fontWeight: 700, marginTop: 3, color: netIncome >= 0 ? '#10b981' : '#f43f5e' }}>
+                      {formatUsd(netIncome)}
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -1401,14 +1741,22 @@ export function ReportsPage() {
                     </tr>
 
                     {/* NET INCOME */}
-                    <tr style={{ fontWeight: 800, fontSize: 15, background: '#172131', color: '#ffffff' }}>
-                      <td style={{ color: '#ffffff', padding: '12px 14px' }}>
+                    <tr
+                      style={{
+                        fontWeight: 800,
+                        fontSize: 15,
+                        background: 'linear-gradient(90deg, rgba(92, 105, 39, 0.22) 0%, rgba(16, 185, 129, 0.14) 100%)',
+                        borderTop: '2px solid #5c6927',
+                        borderBottom: '3px double #5c6927',
+                      }}
+                    >
+                      <td style={{ padding: '12px 14px', letterSpacing: '0.03em' }}>
                         {netIncome >= 0 ? t('NET PROFIT (NET INCOME)') : t('NET LOSS')}
                       </td>
-                      <td className="mono" style={{ textAlign: 'right', color: netIncome >= 0 ? '#34d399' : '#fb7185', padding: '12px 14px' }}>
+                      <td className="mono" style={{ textAlign: 'right', color: netIncome >= 0 ? '#10b981' : '#f43f5e', padding: '12px 14px' }}>
                         {formatUsd(netIncome)}
                       </td>
-                      <td className="mono" style={{ textAlign: 'right', color: '#ffffff', padding: '12px 14px' }}>
+                      <td className="mono" style={{ textAlign: 'right', padding: '12px 14px' }}>
                         {netMarginPct.toFixed(1)}%
                       </td>
                     </tr>
@@ -1416,55 +1764,82 @@ export function ReportsPage() {
                 </table>
               </div>
 
-              {/* Add Operating Expense Form */}
-              <form
+              {/* Add Operating Expense Form with Quick Presets */}
+              <div
+                className="no-print"
                 style={{
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  gap: 8,
-                  alignItems: 'center',
                   padding: '12px 16px',
                   borderTop: '1px solid var(--border-color)',
                   background: 'var(--bg-surface-subtle)',
-                }}
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const label = newOpExLabel.trim();
-                  const amt = Math.max(0, Number(newOpExAmount) || 0);
-                  if (!label || amt <= 0) return;
-                  saveOpExMonth(finMonth, [
-                    ...monthOpEx,
-                    { id: `opex-${Date.now()}`, label, amountUsd: amt },
-                  ]);
-                  setNewOpExLabel('');
-                  setNewOpExAmount('');
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 8,
                 }}
               >
-                <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)' }}>
-                  {t('Add Operating Expense')}:
-                </span>
-                <input
-                  className="input"
-                  style={{ flex: 1, minWidth: 180, height: 32 }}
-                  placeholder="e.g. Rent, Salaries, Electricity, Marketing..."
-                  value={newOpExLabel}
-                  onChange={(e) => setNewOpExLabel(e.target.value)}
-                />
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0.01"
-                  className="input mono"
-                  style={{ width: 120, height: 32 }}
-                  placeholder="Amount ($)"
-                  value={newOpExAmount}
-                  onChange={(e) => setNewOpExAmount(e.target.value)}
-                />
-                <button type="submit" className="btn btn-sm btn-blue">
-                  <Plus size={13} />
-                  {t('Add')}
-                </button>
-              </form>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+                  <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text-muted)' }}>
+                    Quick Add:
+                  </span>
+                  {['Clinic Rent', 'Staff Salaries', 'Electricity & Water', 'Marketing & Ads', 'Clinic Supplies'].map(
+                    (preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        className="btn btn-sm"
+                        style={{ height: 24, padding: '0 8px', fontSize: 11, borderRadius: 999 }}
+                        onClick={() => setNewOpExLabel(preset)}
+                      >
+                        + {preset}
+                      </button>
+                    )
+                  )}
+                </div>
+                <form
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    gap: 8,
+                    alignItems: 'center',
+                  }}
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const label = newOpExLabel.trim();
+                    const amt = Math.max(0, Number(newOpExAmount) || 0);
+                    if (!label || amt <= 0) return;
+                    saveOpExMonth(finMonth, [
+                      ...monthOpEx,
+                      { id: `opex-${Date.now()}`, label, amountUsd: amt },
+                    ]);
+                    setNewOpExLabel('');
+                    setNewOpExAmount('');
+                  }}
+                >
+                  <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)' }}>
+                    {t('Add Operating Expense')}:
+                  </span>
+                  <input
+                    className="input"
+                    style={{ flex: 1, minWidth: 180, height: 32 }}
+                    placeholder="e.g. Rent, Salaries, Electricity, Marketing..."
+                    value={newOpExLabel}
+                    onChange={(e) => setNewOpExLabel(e.target.value)}
+                  />
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0.01"
+                    className="input mono"
+                    style={{ width: 120, height: 32 }}
+                    placeholder="Amount ($)"
+                    value={newOpExAmount}
+                    onChange={(e) => setNewOpExAmount(e.target.value)}
+                  />
+                  <button type="submit" className="btn btn-sm btn-blue">
+                    <Plus size={13} />
+                    {t('Add')}
+                  </button>
+                </form>
+              </div>
             </div>
 
             {/* Bottom 2 Cards: Cash Flow by Method + Balance Snapshot */}

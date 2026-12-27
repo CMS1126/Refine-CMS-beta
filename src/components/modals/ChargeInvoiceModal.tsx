@@ -126,13 +126,17 @@ export function ChargeInvoiceModal({
       setDoctorId(docId);
       const doc = staff.find((s) => s.id === docId);
       setDefaultCommPct(doc ? Math.round(doc.commissionRate * 100) : 0);
+      setGlobalDiscType('$');
+      setGlobalDiscVal(editingInvoice.discountUsd ?? 0);
+      setTaxType('$');
+      setTaxVal(editingInvoice.taxUsd ?? 0);
       setLines(
         editingInvoice.items.length > 0
           ? editingInvoice.items.map((item, idx) => ({
             uid: `ed-${Date.now()}-${idx}`,
             serviceId: item.serviceId,
             description: item.name,
-            selectedSessions: item.sessions,
+            selectedSessions: item.purchasedSessions ?? item.sessions,
             category: item.category,
             commType: '%',
             commValue: 0,

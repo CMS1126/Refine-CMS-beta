@@ -95,10 +95,10 @@
 }
 
 .tab-btn.active {
-  background-color: var(--accent-subtle);
-  border-color: var(--accent-border);
-  color: var(--accent);
-  font-weight: 600;
+  background-color: #5c6927;
+  border-color: #5c6927;
+  color: #ffffff;
+  font-weight: 700;
 }
 
 .detail-list {

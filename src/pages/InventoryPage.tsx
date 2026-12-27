@@ -2232,10 +2232,10 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
                 <th>SKU</th>
                 <th>{t('Item Details')}</th>
                 <th>{t('Seasonal Discount')}</th>
-                <th style={{ background: 'rgba(243, 244, 246, 0.7)' }}>{t('Stock Count')}</th>
+                <th>{t('Stock Count')}</th>
                 <th>{t('Pricing')}</th>
                 <th>{t('Supplier')}</th>
-                <th style={{ background: 'rgba(255, 247, 237, 0.7)' }}>{t('New Expiry')}</th>
+                <th>{t('New Expiry')}</th>
                 <th style={{ textAlign: 'right' }}>{t('Actions')}</th>
               </tr>
             </thead>
@@ -2244,7 +2244,7 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
                 const isLow = item.stockQty <= item.reorderLevel;
                 return (
                   <tr key={item.id}>
-                    <td className="mono" style={{ fontWeight: 600, color: '#4b5563' }}>
+                    <td className="mono" style={{ fontWeight: 600, color: 'var(--text-secondary)' }}>
                       {item.sku}
                     </td>
                     <td>
@@ -2254,12 +2254,12 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
                             width: 42,
                             height: 42,
                             borderRadius: 12,
-                            background: '#f9fafb',
+                            background: 'var(--bg-surface-subtle)',
                             border: '1px solid var(--border-color)',
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            color: '#9ca3af',
+                            color: 'var(--text-muted)',
                             flexShrink: 0,
                           }}
                         >
@@ -2358,7 +2358,7 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
                         );
                       })()}
                     </td>
-                    <td style={{ background: 'rgba(243, 244, 246, 0.35)' }}>
+                    <td>
                       <span className={`badge ${isLow ? 'badge-danger' : 'badge-info'} mono`}>
                         {item.stockQty} in stock
                       </span>
@@ -2395,7 +2395,7 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
                           );
                         }
                         return (
-                          <div style={{ fontWeight: 700, color: '#4338ca' }}>
+                          <div style={{ fontWeight: 700, color: 'var(--action-blue)' }}>
                             Sell: {formatUsd(sellBase)}
                           </div>
                         );
@@ -2408,9 +2408,9 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
                           type="button"
                           className="btn btn-sm"
                           style={{
-                            background: '#ecfdf5',
-                            color: '#047857',
-                            borderColor: '#a7f3d0',
+                            background: 'var(--status-success-bg)',
+                            color: 'var(--status-success-text)',
+                            borderColor: 'var(--status-success-border)',
                           }}
                           onClick={() => {
                             setStockInItem(item);
@@ -2429,7 +2429,6 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
                     <td
                       className="mono"
                       style={{
-                        background: 'rgba(255, 247, 237, 0.35)',
                         color: '#ea580c',
                         fontWeight: 700,
                       }}

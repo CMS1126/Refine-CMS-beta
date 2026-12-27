@@ -19,6 +19,7 @@ import type { FormEvent } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ChargeInvoiceModal } from '../components/modals/ChargeInvoiceModal';
 import { MedicalHistoryModal } from '../components/modals/MedicalHistoryModal';
+import { LaboratoryTab } from '../components/patient/LaboratoryTab';
 import { PatientNotebookModal } from '../components/modals/PatientNotebookModal';
 import { DatePicker } from '../components/ui/DatePicker';
 import { Modal } from '../components/ui/Modal';
@@ -52,6 +53,7 @@ type DetailTab =
   | 'invoices'
   | 'prescriptions'
   | 'appointments'
+  | 'laboratory'
   | 'documents';
 
 const TABS: Array<{ id: DetailTab; label: string }> = [
@@ -61,6 +63,7 @@ const TABS: Array<{ id: DetailTab; label: string }> = [
   { id: 'invoices', label: 'Invoices' },
   { id: 'prescriptions', label: 'Prescriptions' },
   { id: 'appointments', label: 'Appointments' },
+  { id: 'laboratory', label: 'Laboratory' },
   { id: 'documents', label: 'Documents' },
 ];
 
@@ -1166,7 +1169,10 @@ export function PatientDetailPage() {
             </div>
           )}
 
-          {/* Tab 8: Documents */}
+          {/* Tab 8: Laboratory */}
+          {activeTab === 'laboratory' && <LaboratoryTab patient={patient} />}
+
+          {/* Tab 9: Documents */}
           {activeTab === 'documents' && (
             <div className="detail-list">
               <div style={{ display: 'flex', justifyContent: 'flex-end' }}>

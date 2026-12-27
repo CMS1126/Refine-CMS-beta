@@ -1,6 +1,7 @@
 import type { Appointment, AppointmentStatus } from '../../types/clinic';
 import type { IAppointmentService } from '../types';
 import { mockAppointments } from './seed';
+import { saveMockList, STORAGE_KEYS } from './storage';
 
 export const mockAppointmentService: IAppointmentService = {
   async listAll(): Promise<Appointment[]> {
@@ -25,6 +26,7 @@ export const mockAppointmentService: IAppointmentService = {
       id: `apt-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
     };
     mockAppointments.push(created);
+    saveMockList(STORAGE_KEYS.appointments, mockAppointments);
     return { ...created };
   },
 
@@ -37,6 +39,7 @@ export const mockAppointmentService: IAppointmentService = {
       throw new Error(`Appointment ${id} not found`);
     }
     target.status = status;
+    saveMockList(STORAGE_KEYS.appointments, mockAppointments);
     return { ...target };
   },
 
@@ -46,11 +49,15 @@ export const mockAppointmentService: IAppointmentService = {
       throw new Error(`Appointment ${id} not found`);
     }
     target.notes = notes.trim() || undefined;
+    saveMockList(STORAGE_KEYS.appointments, mockAppointments);
     return { ...target };
   },
 
   async remove(id: string): Promise<void> {
     const idx = mockAppointments.findIndex((a) => a.id === id);
-    if (idx !== -1) mockAppointments.splice(idx, 1);
+    if (idx !== -1) {
+      mockAppointments.splice(idx, 1);
+      saveMockList(STORAGE_KEYS.appointments, mockAppointments);
+    }
   },
 };

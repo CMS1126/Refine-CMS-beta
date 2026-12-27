@@ -32,7 +32,7 @@ function AppRoutes() {
         <Route path="/staff" element={<Navigate to="/settings?tab=staff" replace />} />
         <Route path="/staff/:id/performance" element={<StaffPage />} />
         <Route path="/services" element={<InventoryPage initialTab="services" />} />
-        <Route path="/inventory" element={<InventoryPage initialTab="inventory" />} />
+        <Route path="/inventory" element={<Navigate to="/inventory-management" replace />} />
         <Route path="/inventory-management" element={<InventoryManagementPage />} />
         <Route path="/inventory-management/:id" element={<InventoryManagementPage />} />
         <Route path="/reports" element={<ReportsPage />} />

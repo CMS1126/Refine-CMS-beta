@@ -113,49 +113,48 @@ textarea {
 }
 
 .btn-primary {
-  background-color: var(--accent);
-  border-color: var(--accent);
-  color: var(--text-on-accent);
+  background-color: #5c6927;
+  border-color: #5c6927;
+  color: #ffffff;
 }
 
 .btn-primary:hover:not(:disabled) {
-  background-color: var(--accent-hover);
-  border-color: var(--accent-hover);
+  background-color: #4b561f;
+  border-color: #4b561f;
 }
 
 .btn-blue {
-  background-color: var(--action-blue);
-  border-color: var(--action-blue);
+  background-color: #5c6927;
+  border-color: #5c6927;
   color: #ffffff;
 }
 
 .btn-blue:hover:not(:disabled) {
-  background-color: var(--action-blue-hover);
-  border-color: var(--action-blue-hover);
+  background-color: #4b561f;
+  border-color: #4b561f;
 }
 
 .btn-pink {
-  background-color: var(--lapeau-primary);
-  border-color: var(--lapeau-primary);
+  background-color: #5c6927;
+  border-color: #5c6927;
   color: #ffffff;
 }
 
 .btn-pink:hover:not(:disabled) {
-  background-color: var(--lapeau-primary-hover);
-  border-color: var(--lapeau-primary-hover);
+  background-color: #4b561f;
+  border-color: #4b561f;
 }
 
 .btn-lapeau-gradient {
-  background: linear-gradient(to right, var(--lapeau-pink), var(--lapeau-purple), var(--lapeau-pink));
-  background-size: 200% auto;
-  border: none;
-  color: var(--lapeau-purple-fg);
+  background: linear-gradient(135deg, #5c6927 0%, #6f7f30 100%);
+  border: 1px solid #5c6927;
+  color: #ffffff;
   font-weight: 700;
   border-radius: var(--radius-lg);
 }
 
 .btn-lapeau-gradient:hover:not(:disabled) {
-  background-position: right center;
+  background: linear-gradient(135deg, #4b561f 0%, #5c6927 100%);
   transform: translateY(-1px);
 }
 
@@ -494,19 +493,20 @@ textarea {
 
 .table th {
   text-align: left;
-  padding: 14px 18px;
+  padding: 13px 18px;
   font-size: 11.5px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: #6b7280;
-  border-bottom: 1px solid var(--border-color);
-  background-color: #f9fafb;
+  color: #4b561f;
+  border-bottom: 1px solid rgba(92, 105, 39, 0.2);
+  background-color: #f4f6ee;
 }
 
 [data-theme='dark'] .table th {
-  background-color: var(--bg-surface-subtle);
-  color: var(--text-muted);
+  background-color: rgba(92, 105, 39, 0.14);
+  color: #c6db6d;
+  border-bottom-color: rgba(163, 184, 76, 0.24);
 }
 
 .table td {
@@ -529,4 +529,108 @@ textarea {
 
 [data-theme='dark'] .table tbody tr:hover {
   background-color: var(--bg-surface-hover);
+}
+
+/* Executive polish & interactive card elevation */
+@keyframes pageFadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.main-content > * {
+  animation: pageFadeIn 0.18s ease-out;
+}
+
+.card {
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.btn {
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease;
+}
+
+.btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(0) scale(0.985);
+}
+
+.input:focus,
+.select:focus,
+.textarea:focus {
+  outline: none;
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 0 3px var(--accent-subtle);
+}
+
+.tabs-strip {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--bg-surface-subtle);
+  border: 1px solid var(--border-color);
+  width: fit-content;
+}
+
+.tab-btn {
+  border-radius: 9px;
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+/* Sleek custom scrollbars */
+*::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}
+
+.fin-kpi-card {
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+
+.fin-kpi-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.08);
+}
+
+[data-theme='dark'] .fin-kpi-card:hover {
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+/* Clean print layout for Financial Statements & Invoices */
+@media print {
+  .sidebar,
+  .topbar,
+  .tabs-strip,
+  .no-print {
+    display: none !important;
+  }
+
+  .app-main,
+  .app-content {
+    margin: 0 !important;
+    padding: 0 !important;
+    max-width: 100% !important;
+  }
+
+  .card {
+    box-shadow: none !important;
+    break-inside: avoid;
+  }
 }

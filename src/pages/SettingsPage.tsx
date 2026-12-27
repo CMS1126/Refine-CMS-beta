@@ -1,15 +1,12 @@
 import {
   Download,
   Eye,
-  History,
   Save,
   Upload,
-  Users,
-  Zap,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { services } from '../services';
 import type { ClinicSettings, Gender } from '../types/clinic';
@@ -33,13 +30,11 @@ const VISIBILITY_ITEMS: Array<{
 ];
 
 export function SettingsPage({ initialTab }: { initialTab?: 'general' | 'staff' } = {}) {
-  const navigate = useNavigate();
   const { t } = useLanguage();
   const [searchParams, setSearchParams] = useSearchParams();
   const activeTab: 'general' | 'staff' =
     searchParams.get('tab') === 'staff' || initialTab === 'staff' ? 'staff' : 'general';
   const [settings, setSettings] = useState<ClinicSettings | null>(null);
-  const [patientCount, setPatientCount] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
@@ -48,12 +43,9 @@ export function SettingsPage({ initialTab }: { initialTab?: 'general' | 'staff' 
   };
 
   useEffect(() => {
-    Promise.all([services.settings.get(), services.patients.listOverview()]).then(
-      ([cfg, patients]) => {
-        setSettings(cfg);
-        setPatientCount(patients.length);
-      }
-    );
+    services.settings.get().then((cfg) => {
+      setSettings(cfg);
+    });
   }, []);
 
   if (!settings) {
@@ -145,94 +137,6 @@ export function SettingsPage({ initialTab }: { initialTab?: 'general' | 'staff' 
           onSubmit={handleSave}
           style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
         >
-
-      {/* Section 1: Quick Actions & Overview */}
-      <div className="card">
-        <div className="card-header">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Zap size={16} style={{ color: '#f59e0b' }} />
-            <h3 className="card-title">{t('Quick Actions & Overview')}</h3>
-          </div>
-        </div>
-        <div className="card-body">
-          <div className="form-grid-2">
-            <div
-              style={{
-                padding: 16,
-                borderRadius: 12,
-                background: 'rgba(239, 246, 255, 0.7)',
-                border: '1px solid #dbeafe',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 14,
-              }}
-            >
-              <div
-                style={{
-                  width: 44,
-                  height: 44,
-                  borderRadius: 9999,
-                  background: '#dbeafe',
-                  color: '#2563eb',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Users size={20} />
-              </div>
-              <div>
-                <div style={{ fontSize: 11, fontWeight: 800, color: '#2563eb' }}>
-                  {t('TOTAL CUSTOMERS')}
-                </div>
-                <div className="mono" style={{ fontSize: 28, fontWeight: 800, color: '#1e3a8a' }}>
-                  {patientCount}
-                </div>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => navigate('/reports?tab=invoices')}
-              style={{
-                padding: 16,
-                borderRadius: 12,
-                background: 'rgba(238, 242, 255, 0.7)',
-                border: '1px solid #e0e7ff',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 14,
-                cursor: 'pointer',
-                textAlign: 'left',
-              }}
-            >
-              <div
-                style={{
-                  width: 44,
-                  height: 44,
-                  borderRadius: 9999,
-                  background: '#e0e7ff',
-                  color: '#4f46e5',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <History size={20} />
-              </div>
-              <div>
-                <div style={{ fontSize: 12, fontWeight: 800, color: '#3730a3' }}>
-                  {t('INV HISTORY')}
-                </div>
-                <div style={{ fontSize: 13, color: '#4f46e5', fontWeight: 600 }}>
-                  {t('View all clinic invoices')}
-                </div>
-              </div>
-            </button>
-          </div>
-        </div>
-      </div>
-
       {/* Section 2: Clinic Information */}
       <div className="card">
         <div className="card-header">
@@ -277,14 +181,53 @@ export function SettingsPage({ initialTab }: { initialTab?: 'general' | 'staff' 
                       if (!f) return;
                       const reader = new FileReader();
                       reader.onload = () => {
-                        setSettings({ ...settings, logoDataUrl: String(reader.result) });
+                        const updated = { ...settings, logoDataUrl: String(reader.result) };
+                        setSettings(updated);
+                        void services.settings.save(updated);
                       };
                       reader.readAsDataURL(f);
                     }}
                   />
                 </label>
-                <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                  Upload a professional logo (PNG with transparent background recommended). Appears on printed invoices.
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                    Upload a professional logo (PNG with transparent background recommended). Appears on sidebar &amp; printed invoices.
+                  </div>
+                  {settings.logoDataUrl && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)' }}>
+                        Logo Size:
+                      </span>
+                      <input
+                        type="range"
+                        min={36}
+                        max={140}
+                        step={2}
+                        value={settings.logoHeightPx ?? 72}
+                        onChange={(e) => {
+                          const next = { ...settings, logoHeightPx: Number(e.target.value) };
+                          setSettings(next);
+                          void services.settings.save(next);
+                        }}
+                        style={{ width: 160, accentColor: '#5c6927', cursor: 'pointer' }}
+                      />
+                      <span className="mono" style={{ fontSize: 12, fontWeight: 700, minWidth: 42 }}>
+                        {settings.logoHeightPx ?? 72}px
+                      </span>
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        style={{ height: 26, padding: '0 8px', fontSize: 11.5 }}
+                        onClick={() => {
+                          const next = { ...settings, logoHeightPx: 72 };
+                          setSettings(next);
+                          void services.settings.save(next);
+                        }}
+                      >
+                        Reset
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -478,7 +421,6 @@ export function SettingsPage({ initialTab }: { initialTab?: 'general' | 'staff' 
                   });
                   imported += 1;
                 }
-                setPatientCount((c) => c + imported);
                 e.target.value = '';
                 showToast(`Imported ${imported} patient(s) from ${file.name}`);
               }}

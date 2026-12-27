@@ -1,8 +1,7 @@
-import { Calendar, Globe, LogOut, Menu, Moon, Sun } from 'lucide-react';
+import { Globe, LogOut, Menu, Moon, Sun } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { useTheme } from '../../context/ThemeContext';
-import { formatDateDdMmYyyy, getTodayBangkokIso } from '../../utils/format';
 
 interface HeaderProps {
   title: string;
@@ -13,7 +12,6 @@ export function Header({ title, onOpenMenu }: HeaderProps) {
   const { theme, toggleTheme } = useTheme();
   const { user, logout } = useAuth();
   const { lang, setLang, t } = useLanguage();
-  const todayFormatted = formatDateDdMmYyyy(getTodayBangkokIso());
 
   return (
     <header className="top-header">
@@ -53,11 +51,6 @@ export function Header({ title, onOpenMenu }: HeaderProps) {
           >
             ខ្មែរ
           </button>
-        </div>
-
-        <div className="header-meta" title="Clinic date (Asia/Bangkok)">
-          <Calendar size={14} />
-          <span className="mono">{todayFormatted}</span>
         </div>
 
         {user && (

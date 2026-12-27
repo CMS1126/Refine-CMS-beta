@@ -1,7 +1,7 @@
 import type { ClinicSettings, ServiceItem, StaffMember, StaffRole } from '../../types/clinic';
 import type { ICatalogService, IStaffService } from '../types';
 import { mockCatalog, mockSettings, mockStaff } from './seed';
-import { saveMockList, STORAGE_KEYS } from './storage';
+import { saveMockList, STORAGE_KEYS, uid } from './storage';
 
 export const mockStaffService: IStaffService & {
   create(input: {
@@ -34,7 +34,7 @@ export const mockStaffService: IStaffService & {
 
   async create(input) {
     const member: StaffMember = {
-      id: `stf-${Date.now()}`,
+      id: uid('stf'),
       name: input.name,
       specialty: input.specialty,
       phone: input.phone,
@@ -92,6 +92,17 @@ export const mockCatalogService: ICatalogService = {
 
 export const mockSettingsService = {
   async get(): Promise<ClinicSettings> {
+    try {
+      const raw = localStorage.getItem('refine_clinic_settings_v1');
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<ClinicSettings>;
+        Object.assign(mockSettings, parsed, {
+          uiVisibility: { ...mockSettings.uiVisibility, ...(parsed.uiVisibility ?? {}) },
+        });
+      }
+    } catch {
+      // Ignore storage errors
+    }
     return {
       ...mockSettings,
       uiVisibility: { ...mockSettings.uiVisibility },
@@ -102,6 +113,12 @@ export const mockSettingsService = {
       ...next,
       uiVisibility: { ...next.uiVisibility },
     });
+    try {
+      localStorage.setItem('refine_clinic_settings_v1', JSON.stringify(mockSettings));
+      window.dispatchEvent(new Event('clinic-settings-updated'));
+    } catch {
+      // Ignore storage errors
+    }
     return this.get();
   },
 };

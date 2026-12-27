@@ -58,6 +58,7 @@ export function InventoryManagementPage() {
   const [restockBy, setRestockBy] = useState<'units' | 'boxes'>('units');
   const [restockCost, setRestockCost] = useState('');
   const [restockBatch, setRestockBatch] = useState('');
+  const [restockExpiry, setRestockExpiry] = useState('');
   const [restockNote, setRestockNote] = useState('');
 
   // Add Product Modal
@@ -76,6 +77,7 @@ export function InventoryManagementPage() {
   const [addReorder, setAddReorder] = useState('5');
   const [addSupplier, setAddSupplier] = useState('');
   const [addSupplierContact, setAddSupplierContact] = useState('');
+  const [addExpiry, setAddExpiry] = useState('');
 
   // Edit Product Modal
   const [editItem, setEditItem] = useState<InventoryItem | null>(null);
@@ -91,6 +93,7 @@ export function InventoryManagementPage() {
   const [edReorder, setEdReorder] = useState('5');
   const [edSupplier, setEdSupplier] = useState('');
   const [edSupplierContact, setEdSupplierContact] = useState('');
+  const [edExpiry, setEdExpiry] = useState('');
 
   const getUnitCostPerUsageUnit = (item: InventoryItem) => {
     const perBox = item.unitsPerBox && item.unitsPerBox > 1 ? item.unitsPerBox : 1;
@@ -213,7 +216,7 @@ export function InventoryManagementPage() {
     await services.inventory.stockIn(
       restockItem.id,
       qty,
-      undefined,
+      restockExpiry || undefined,
       restockNote.trim() || defaultNote,
       parsedCost,
       restockBatch.trim() || undefined
@@ -224,6 +227,7 @@ export function InventoryManagementPage() {
     setRestockBy('units');
     setRestockCost('');
     setRestockBatch('');
+    setRestockExpiry('');
     setRestockNote('');
     await loadData();
     showToast(`Added +${qty} ${unitLabel} to ${itemName}`);
@@ -243,6 +247,7 @@ export function InventoryManagementPage() {
     setEdReorder(String(item.reorderLevel));
     setEdSupplier(item.supplier ?? '');
     setEdSupplierContact(item.supplierContact ?? '');
+    setEdExpiry(item.expiryDate ?? '');
   };
 
   const handleSaveEdit = async (e: FormEvent) => {
@@ -262,6 +267,7 @@ export function InventoryManagementPage() {
       reorderLevel: Math.max(0, Number(edReorder) || 0),
       supplier: edSupplier.trim() || undefined,
       supplierContact: edSupplierContact.trim() || undefined,
+      expiryDate: edExpiry || undefined,
     });
     const updatedName = edName.trim();
     setEditItem(null);
@@ -284,6 +290,7 @@ export function InventoryManagementPage() {
     setAddReorder('5');
     setAddSupplier('');
     setAddSupplierContact('');
+    setAddExpiry('');
     setShowAddModal(true);
   };
 
@@ -305,11 +312,59 @@ export function InventoryManagementPage() {
       retailPriceUsd: Math.max(0, Number(addSell) || 0),
       supplier: addSupplier.trim() || undefined,
       supplierContact: addSupplierContact.trim() || undefined,
+      expiryDate: addExpiry || undefined,
       batchNumber: addBatch.trim() || undefined,
     });
     setShowAddModal(false);
     await loadData();
     showToast(`Added ${created.name}`);
+  };
+
+  const handleExportStockXlsx = () => {
+    const headers = [
+      'SKU',
+      'Product Name',
+      'Category',
+      'Subcategory',
+      'Size',
+      'Usage Unit',
+      'Units / Box',
+      'Remaining Stock',
+      'Unit Cost ($)',
+      'Box Cost ($)',
+      'Selling Price ($)',
+      'Stock Value ($)',
+      'Expiry Date',
+      'Supplier',
+    ];
+    const rows = filteredInventory.map((it) => {
+      const uCost = getUnitCostPerUsageUnit(it);
+      return [
+        it.sku,
+        it.name,
+        it.category ?? '',
+        it.subcategory ?? '',
+        it.packageSize ?? '',
+        it.unit || 'unit',
+        it.unitsPerBox ?? 1,
+        it.stockQty,
+        Number(uCost.toFixed(2)),
+        Number(it.unitCostUsd.toFixed(2)),
+        Number((it.retailPriceUsd ?? 0).toFixed(2)),
+        Number((it.stockQty * uCost).toFixed(2)),
+        it.expiryDate ? formatDateDdMmYyyy(it.expiryDate) : '',
+        it.supplier ?? '',
+      ];
+    });
+    const aoa = [headers, ...rows];
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    ws['!cols'] = headers.map((h, i) => ({
+      wch: Math.min(40, aoa.reduce((m, r) => Math.max(m, String(r[i] ?? '').length), h.length) + 4),
+    }));
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Inventory Stock');
+    XLSX.writeFile(wb, `Clinic_Inventory_${getTodayIso()}.xlsx`);
+    showToast('Exported Inventory Excel');
   };
 
   const handleExportUsageXlsx = () => {
@@ -525,6 +580,10 @@ export function InventoryManagementPage() {
               onChange={(e) => setAddSupplierContact(e.target.value)}
             />
           </div>
+          <div className="form-group">
+            <label>{t('New Expiry')}</label>
+            <DatePicker value={addExpiry} onChange={setAddExpiry} />
+          </div>
         </form>
       </Modal>
 
@@ -666,6 +725,10 @@ export function InventoryManagementPage() {
               value={edSupplierContact}
               onChange={(e) => setEdSupplierContact(e.target.value)}
             />
+          </div>
+          <div className="form-group">
+            <label>{t('New Expiry')}</label>
+            <DatePicker value={edExpiry} onChange={setEdExpiry} />
           </div>
         </form>
       </Modal>
@@ -814,6 +877,10 @@ export function InventoryManagementPage() {
               value={restockBatch}
               onChange={(e) => setRestockBatch(e.target.value)}
             />
+          </div>
+          <div className="form-group">
+            <label>{t('New Expiry')}</label>
+            <DatePicker value={restockExpiry} onChange={setRestockExpiry} />
           </div>
           <div className="form-group">
             <label>{t('Note')}</label>
@@ -1230,6 +1297,25 @@ export function InventoryManagementPage() {
             <button
               type="button"
               className="btn"
+              style={{ color: '#dc2626', borderColor: 'rgba(220, 38, 38, 0.3)' }}
+              onClick={async () => {
+                if (
+                  !window.confirm(
+                    `Delete product "${activeProduct.name}" (${activeProduct.sku})?`
+                  )
+                ) {
+                  return;
+                }
+                await services.inventory.deleteItem(activeProduct.id);
+                navigate('/inventory-management');
+              }}
+            >
+              <Trash2 size={14} />
+              {t('Delete')}
+            </button>
+            <button
+              type="button"
+              className="btn"
               onClick={() => openEditModal(activeProduct)}
             >
               <Pen size={14} />
@@ -1261,6 +1347,7 @@ export function InventoryManagementPage() {
                 }
                 setRestockCost(String(activeProduct.unitCostUsd ?? 0));
                 setRestockBatch('');
+                setRestockExpiry(activeProduct.expiryDate ?? '');
                 setRestockNote('');
               }}
             >
@@ -1339,7 +1426,9 @@ export function InventoryManagementPage() {
               {t('Sell')}: {formatUsd(activeProduct.retailPriceUsd ?? 0)}
             </div>
             <div className="mono" style={{ fontSize: 12.5, color: 'var(--text-muted)', marginTop: 4 }}>
-              {t('Cost')}: {formatUsd(activeProduct.unitCostUsd)}
+              {activeProduct.unitsPerBox && activeProduct.unitsPerBox > 1
+                ? `${t('Cost')}: ${formatUsd(activeProduct.unitCostUsd)} / Box (${formatUsd(getUnitCostPerUsageUnit(activeProduct))} / ${activeProduct.unit || 'unit'})`
+                : `${t('Cost')}: ${formatUsd(activeProduct.unitCostUsd)}`}
             </div>
           </div>
 
@@ -1544,6 +1633,12 @@ export function InventoryManagementPage() {
             <RefreshCw size={14} />
             {t('Refresh Data')}
           </button>
+          {tab === 'overview' && (
+            <button type="button" className="btn" onClick={handleExportStockXlsx}>
+              <Download size={14} />
+              {t('Export')}
+            </button>
+          )}
           {tab === 'usage' && (
             <button type="button" className="btn btn-blue" onClick={handleExportUsageXlsx}>
               <Download size={14} />
@@ -1553,26 +1648,29 @@ export function InventoryManagementPage() {
         </div>
       </div>
 
-      {/* 4 KPI Cards */}
+      {/* 3 KPI Cards */}
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))',
-          gap: 12,
+          gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+          gap: 14,
         }}
       >
-        <div className="card" style={{ padding: 16 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--text-muted)', fontSize: 11.5, fontWeight: 700 }}>
-            <Package size={15} style={{ color: 'var(--action-blue)' }} />
+        <div
+          className="card fin-kpi-card"
+          style={{ padding: '18px 20px', borderTop: '3px solid #5c6927' }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--text-muted)', fontSize: 12, fontWeight: 700, letterSpacing: '0.05em' }}>
+            <Package size={15} style={{ color: '#5c6927' }} />
             {t('TOTAL PRODUCTS')}
           </div>
-          <div className="mono" style={{ fontSize: 26, fontWeight: 800, marginTop: 6 }}>
+          <div className="mono" style={{ fontSize: 28, fontWeight: 800, lineHeight: 1.15, marginTop: 8 }}>
             {inventory.length}
           </div>
         </div>
 
         <div
-          className="card"
+          className="card fin-kpi-card"
           role="button"
           tabIndex={0}
           onClick={() => {
@@ -1586,30 +1684,33 @@ export function InventoryManagementPage() {
             }
           }}
           style={{
-            padding: 16,
+            padding: '18px 20px',
             cursor: 'pointer',
-            borderColor: 'rgba(5, 150, 105, 0.35)',
+            borderTop: '3px solid #059669',
           }}
           title={t('Stock Value Breakdown')}
         >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, color: 'var(--text-muted)', fontSize: 11.5, fontWeight: 700 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, color: 'var(--text-muted)', fontSize: 12, fontWeight: 700, letterSpacing: '0.05em' }}>
             <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <DollarSign size={15} style={{ color: '#059669' }} />
               {t('STOCK VALUE')}
             </span>
-            <span style={{ fontSize: 11, color: '#059669' }}>→</span>
+            <span style={{ fontSize: 12, fontWeight: 700, color: '#059669' }}>View →</span>
           </div>
-          <div className="mono" style={{ fontSize: 26, fontWeight: 800, marginTop: 6, color: '#059669' }}>
+          <div className="mono" style={{ fontSize: 28, fontWeight: 800, lineHeight: 1.15, marginTop: 8, color: '#059669' }}>
             {formatUsd(inventory.reduce((s, i) => s + i.stockQty * getUnitCostPerUsageUnit(i), 0))}
           </div>
         </div>
 
-        <div className="card" style={{ padding: 16 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--text-muted)', fontSize: 11.5, fontWeight: 700 }}>
+        <div
+          className="card fin-kpi-card"
+          style={{ padding: '18px 20px', borderTop: '3px solid #e11d48' }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--text-muted)', fontSize: 12, fontWeight: 700, letterSpacing: '0.05em' }}>
             <AlertTriangle size={15} style={{ color: '#e11d48' }} />
             {t('LOW / OUT OF STOCK')}
           </div>
-          <div className="mono" style={{ fontSize: 26, fontWeight: 800, marginTop: 6, color: '#e11d48' }}>
+          <div className="mono" style={{ fontSize: 28, fontWeight: 800, lineHeight: 1.15, marginTop: 8, color: '#e11d48' }}>
             {lowStockItems.length}
           </div>
         </div>
@@ -1645,7 +1746,7 @@ export function InventoryManagementPage() {
         <div className="card">
           <div className="card-header" style={{ flexWrap: 'wrap', gap: 10 }}>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-              <div className="search-box" style={{ minWidth: 230 }}>
+              <div className="search-box" style={{ minWidth: 280 }}>
                 <Search size={14} />
                 <input
                   className="search-input"
@@ -1656,7 +1757,7 @@ export function InventoryManagementPage() {
               </div>
               <select
                 className="select"
-                style={{ width: 160 }}
+                style={{ width: 170 }}
                 value={catFilter}
                 onChange={(e) => {
                   setCatFilter(e.target.value);
@@ -1712,29 +1813,29 @@ export function InventoryManagementPage() {
               className="table"
               style={{
                 borderCollapse: 'collapse',
-                fontSize: 13,
+                fontSize: 14,
               }}
             >
               <thead>
                 <tr
                   style={{
-                    background: '#0d5c63',
+                    background: '#5c6927',
                     color: '#ffffff',
                   }}
                 >
-                  <th style={{ color: '#ffffff', border: '1px solid #09454b', padding: '10px 12px', whiteSpace: 'nowrap' }}>
+                  <th style={{ background: '#5c6927', color: '#ffffff', borderBottom: '1px solid #48531e', padding: '13px 16px', fontSize: 12, letterSpacing: '0.06em', whiteSpace: 'nowrap' }}>
                     SKU
                   </th>
-                  <th style={{ color: '#ffffff', border: '1px solid #09454b', padding: '10px 12px', whiteSpace: 'nowrap' }}>
+                  <th style={{ background: '#5c6927', color: '#ffffff', borderBottom: '1px solid #48531e', padding: '13px 16px', fontSize: 12, letterSpacing: '0.06em', whiteSpace: 'nowrap' }}>
                     {t('Category')}
                   </th>
-                  <th style={{ color: '#ffffff', border: '1px solid #09454b', padding: '10px 12px', whiteSpace: 'nowrap' }}>
+                  <th style={{ background: '#5c6927', color: '#ffffff', borderBottom: '1px solid #48531e', padding: '13px 16px', fontSize: 12, letterSpacing: '0.06em', whiteSpace: 'nowrap' }}>
                     {t('Subcategory')}
                   </th>
-                  <th style={{ color: '#ffffff', border: '1px solid #09454b', padding: '10px 12px', minWidth: 240 }}>
+                  <th style={{ background: '#5c6927', color: '#ffffff', borderBottom: '1px solid #48531e', padding: '13px 16px', fontSize: 12, letterSpacing: '0.06em', minWidth: 240 }}>
                     {t('Product Name')}
                   </th>
-                  <th style={{ color: '#ffffff', border: '1px solid #09454b', padding: '10px 12px', textAlign: 'center', whiteSpace: 'nowrap' }}>
+                  <th style={{ background: '#5c6927', color: '#ffffff', borderBottom: '1px solid #48531e', padding: '13px 16px', fontSize: 12, letterSpacing: '0.06em', textAlign: 'center', whiteSpace: 'nowrap' }}>
                     {t('Remaining Stock')}
                   </th>
                 </tr>
@@ -1744,19 +1845,18 @@ export function InventoryManagementPage() {
                   const isOut = item.stockQty <= 0;
                   const isLow = item.stockQty > 0 && item.stockQty <= item.reorderLevel;
                   const rowBg = rowIdx % 2 === 1 ? 'var(--bg-surface-subtle)' : 'var(--bg-surface)';
-                  const cellBorder = '1px solid var(--border-color)';
                   return (
                     <tr key={item.id} style={{ background: rowBg }}>
-                      <td className="mono" style={{ border: cellBorder, padding: '8px 12px', fontWeight: 600, whiteSpace: 'nowrap' }}>
+                      <td className="mono" style={{ padding: '13px 16px', fontSize: 13.5, fontWeight: 600, color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
                         {item.sku}
                       </td>
-                      <td style={{ border: cellBorder, padding: '8px 12px', whiteSpace: 'nowrap' }}>
+                      <td style={{ padding: '13px 16px', fontSize: 14, whiteSpace: 'nowrap' }}>
                         {item.category ?? '—'}
                       </td>
-                      <td style={{ border: cellBorder, padding: '8px 12px', whiteSpace: 'nowrap', color: 'var(--text-secondary)' }}>
+                      <td style={{ padding: '13px 16px', fontSize: 14, whiteSpace: 'nowrap', color: 'var(--text-secondary)' }}>
                         {item.subcategory ?? '—'}
                       </td>
-                      <td style={{ border: cellBorder, padding: '8px 12px', fontWeight: 600 }}>
+                      <td style={{ padding: '13px 16px' }}>
                         <button
                           type="button"
                           onClick={() => navigate(`/inventory-management/${item.id}`)}
@@ -1765,22 +1865,22 @@ export function InventoryManagementPage() {
                             border: 'none',
                             padding: 0,
                             margin: 0,
-                            color: 'var(--action-blue)',
+                            color: 'var(--accent)',
                             fontWeight: 700,
-                            fontSize: 13.5,
+                            fontSize: 14,
                             cursor: 'pointer',
                             textAlign: 'left',
-                            textDecoration: 'underline',
                           }}
                         >
                           {item.name}
                         </button>
                       </td>
-                      <td style={{ border: cellBorder, padding: '8px 12px', textAlign: 'center', whiteSpace: 'nowrap' }}>
+                      <td style={{ padding: '13px 16px', textAlign: 'center', whiteSpace: 'nowrap' }}>
                         <span
                           className={`badge mono ${
                             isOut ? 'badge-danger' : isLow ? 'badge-warning' : 'badge-success'
                           }`}
+                          style={{ fontSize: 12.5, padding: '5px 12px', fontWeight: 700 }}
                         >
                           {formatStockDisplay(item)}
                         </span>

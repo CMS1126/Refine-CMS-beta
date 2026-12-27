@@ -204,7 +204,7 @@ export const mockPatientNotes: PatientNote[] = loadMockList<PatientNote>(STORAGE
   },
 ]);
 
-export const mockTreatmentHistory: TreatmentRecord[] = [
+export const mockTreatmentHistory: TreatmentRecord[] = loadMockList<TreatmentRecord>(STORAGE_KEYS.treatments, [
   {
     id: 'tr-1',
     patientId: 'pat-1',
@@ -232,7 +232,7 @@ export const mockTreatmentHistory: TreatmentRecord[] = [
     discountUsd: 15,
     totalUsd: 235,
   },
-];
+]);
 
 export const mockClinicalRecords: ClinicalRecord[] = loadMockList<ClinicalRecord>(STORAGE_KEYS.clinicalRecords, [
   {
@@ -247,7 +247,7 @@ export const mockClinicalRecords: ClinicalRecord[] = loadMockList<ClinicalRecord
   },
 ]);
 
-export const mockPrescriptions: Prescription[] = [
+export const mockPrescriptions: Prescription[] = loadMockList<Prescription>(STORAGE_KEYS.prescriptions, [
   {
     id: 'rx-1',
     patientId: 'pat-1',
@@ -273,9 +273,9 @@ export const mockPrescriptions: Prescription[] = [
     ],
     instructions: 'Apply serum after cleansing; take oral medication after meals.',
   },
-];
+]);
 
-export const mockDeposits: DepositRecord[] = [
+export const mockDeposits: DepositRecord[] = loadMockList<DepositRecord>(STORAGE_KEYS.deposits, [
   {
     id: 'dep-1',
     patientId: 'pat-1',
@@ -284,9 +284,9 @@ export const mockDeposits: DepositRecord[] = [
     method: 'aba',
     note: 'Prepaid credit for laser follow-ups',
   },
-];
+]);
 
-export const mockDocuments: PatientDocument[] = [
+export const mockDocuments: PatientDocument[] = loadMockList<PatientDocument>(STORAGE_KEYS.documents, [
   {
     id: 'doc-1',
     patientId: 'pat-1',
@@ -295,7 +295,7 @@ export const mockDocuments: PatientDocument[] = [
     sizeLabel: '420 KB',
     uploadedAt: '2026-10-12',
   },
-];
+]);
 
 export const mockPatientPackages: PatientPackage[] = loadMockList<PatientPackage>(STORAGE_KEYS.packages, [
   {
@@ -320,7 +320,7 @@ export const mockPatientPackages: PatientPackage[] = loadMockList<PatientPackage
   },
 ]);
 
-export const mockAppointments: Appointment[] = [
+export const mockAppointments: Appointment[] = loadMockList<Appointment>(STORAGE_KEYS.appointments, [
   {
     id: 'apt-1',
     patientId: 'pat-1',
@@ -381,7 +381,7 @@ export const mockAppointments: Appointment[] = [
     treatmentId: 'srv-5',
     status: 'booked',
   },
-];
+]);
 
 export const mockInventory: InventoryItem[] = loadMockList<InventoryItem>(
   STORAGE_KEYS.inventory,
