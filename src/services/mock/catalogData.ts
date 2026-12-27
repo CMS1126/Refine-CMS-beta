@@ -198,14 +198,104 @@ const RAW_SERVICES: Array<{
   {"name":"Refrax CO2 Premium Full Face (5 Sessions)","category":"package","priceUsd":2089,"description":null}
 ];
 
-export const FULL_MOCK_CATALOG: ServiceItem[] = RAW_SERVICES.map((s, idx) => ({
-  id: `srv-${idx + 1}`,
-  name: s.name,
-  category: s.category.toLowerCase(),
-  priceUsd: s.priceUsd,
-  description: s.description ?? undefined,
-  active: true,
-}));
+function parseSessionVariant(name: string): { baseName: string; sessions: number } | null {
+  if (/^9d\s+face\s+lift/i.test(name)) return null;
+  const m = name.match(
+    /(?:\(\s*(\d+)\s*(?:sessions?|times?|months?)\s*\)|[-\s]+(\d+)\s*(?:sessions?|times?|months?))\s*$/i
+  );
+  if (!m || m.index === undefined) return null;
+  const sessions = Number(m[1] ?? m[2]);
+  const baseName = name
+    .slice(0, m.index)
+    .trim()
+    .replace(/[-–]+$/, '')
+    .trim();
+  if (!baseName || !Number.isFinite(sessions) || sessions <= 0) return null;
+  return { baseName, sessions };
+}
+
+function normalizeGroupKey(baseName: string): string {
+  return baseName
+    .toLowerCase()
+    .replace(/[()]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function buildGroupedCatalog(): ServiceItem[] {
+  const groups = new Map<
+    string,
+    Array<{
+      raw: (typeof RAW_SERVICES)[number];
+      baseName: string;
+      sessions: number;
+    }>
+  >();
+  const standalone: Array<(typeof RAW_SERVICES)[number]> = [];
+
+  for (const s of RAW_SERVICES) {
+    const parsed = parseSessionVariant(s.name);
+    if (!parsed) {
+      standalone.push(s);
+      continue;
+    }
+    const key = normalizeGroupKey(parsed.baseName);
+    const list = groups.get(key) ?? [];
+    list.push({ raw: s, baseName: parsed.baseName, sessions: parsed.sessions });
+    groups.set(key, list);
+  }
+
+  const result: ServiceItem[] = [];
+  let idx = 1;
+
+  for (const s of standalone) {
+    result.push({
+      id: `srv-${idx++}`,
+      name: s.name,
+      category: s.category.toLowerCase(),
+      priceUsd: s.priceUsd,
+      description: s.description ?? undefined,
+      active: true,
+    });
+  }
+
+  for (const entries of groups.values()) {
+    if (entries.length === 1) {
+      const only = entries[0].raw;
+      result.push({
+        id: `srv-${idx++}`,
+        name: only.name,
+        category: only.category.toLowerCase(),
+        priceUsd: only.priceUsd,
+        description: only.description ?? undefined,
+        active: true,
+      });
+      continue;
+    }
+
+    const sorted = [...entries].sort((a, b) => a.sessions - b.sessions);
+    const primary = sorted[0];
+    const tiers = sorted.map((e) => ({
+      sessions: e.sessions,
+      priceUsd: e.raw.priceUsd,
+    }));
+    const firstDesc = sorted.find((e) => Boolean(e.raw.description))?.raw.description;
+
+    result.push({
+      id: `srv-${idx++}`,
+      name: primary.baseName,
+      category: primary.raw.category.toLowerCase(),
+      priceUsd: tiers[0].priceUsd,
+      sessionTiers: tiers,
+      description: firstDesc ?? undefined,
+      active: true,
+    });
+  }
+
+  return result.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export const FULL_MOCK_CATALOG: ServiceItem[] = buildGroupedCatalog();
 
 const RAW_INVENTORY: Array<{
   sku: string | null;

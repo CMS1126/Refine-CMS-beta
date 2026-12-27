@@ -10,6 +10,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { DatePicker } from '../components/ui/DatePicker';
 import { Modal } from '../components/ui/Modal';
+import { useLanguage } from '../context/LanguageContext';
 import { services } from '../services';
 import type {
   Appointment,
@@ -69,6 +70,7 @@ function getWeekDays(anchorIso: string): string[] {
 }
 
 export function AppointmentsPage() {
+  const { t } = useLanguage();
   const todayIso = getTodayIso();
 
   const [appointments, setAppointments] = useState<Appointment[]>([]);
@@ -248,14 +250,14 @@ export function AppointmentsPage() {
             className={`segmented-btn ${viewMode === 'list' ? 'active' : ''}`}
             onClick={() => setViewMode('list')}
           >
-            List View
+            {t('List View')}
           </button>
           <button
             type="button"
             className={`segmented-btn ${viewMode === 'calendar' ? 'active' : ''}`}
             onClick={() => setViewMode('calendar')}
           >
-            Calendar View
+            {t('Calendar View')}
           </button>
         </div>
 
@@ -265,7 +267,7 @@ export function AppointmentsPage() {
             <input
               type="text"
               className="search-input"
-              placeholder="Search patient name or phone…"
+              placeholder={t('Search patient name or phone…')}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -278,7 +280,7 @@ export function AppointmentsPage() {
             onChange={(e) => setProviderFilter(e.target.value)}
             aria-label="Filter by provider"
           >
-            <option value="all">All Providers</option>
+            <option value="all">{t('All Providers')}</option>
             {staff
               .filter((s) => s.role === 'doctor' || s.role === 'therapist')
               .map((s) => (
@@ -297,10 +299,10 @@ export function AppointmentsPage() {
             }
             aria-label="Filter by status"
           >
-            <option value="all">All Statuses</option>
+            <option value="all">{t('All Statuses')}</option>
             {Object.entries(STATUS_META).map(([k, v]) => (
               <option key={k} value={k}>
-                {v.label}
+                {t(v.label)}
               </option>
             ))}
           </select>
@@ -326,7 +328,7 @@ export function AppointmentsPage() {
 
           <button type="button" className="btn btn-blue" onClick={openNewModal}>
             <Plus size={15} />
-            New Appointment
+            {t('New Appointment')}
           </button>
         </div>
       </div>
@@ -335,22 +337,22 @@ export function AppointmentsPage() {
       {viewMode === 'list' && (
         <div className="card">
           {loading ? (
-            <div className="card-body">Loading appointments…</div>
+            <div className="card-body">{t('Loading appointments…')}</div>
           ) : filteredAppointments.length === 0 ? (
             <div className="card-body" style={{ color: 'var(--text-muted)' }}>
-              No appointments match the current filters.
+              {t('No appointments match the current filters.')}
             </div>
           ) : (
             <div className="table-wrap">
               <table className="table">
                 <thead>
                   <tr>
-                    <th>Date &amp; Time</th>
-                    <th>Patient</th>
-                    <th>Provider &amp; Treatment</th>
-                    <th>Status</th>
-                    <th>Notes</th>
-                    <th>Actions</th>
+                    <th>{t('Date & Time')}</th>
+                    <th>{t('Patient')}</th>
+                    <th>{t('Provider & Treatment')}</th>
+                    <th>{t('Status')}</th>
+                    <th>{t('Notes')}</th>
+                    <th>{t('Actions')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -718,19 +720,19 @@ export function AppointmentsPage() {
                 setPatientPhone('');
               }}
             >
-              New Patient
+            {t('New Patient')}
             </button>
           </div>
 
           {patientMode === 'existing' && (
             <div className="form-group patient-picker-wrap">
               <label htmlFor="existing-search">
-                Search Existing Patient (Name or Phone)
+                {t('Search Existing Patient (Name or Phone)')}
               </label>
               <input
                 id="existing-search"
                 className="input"
-                placeholder="Type patient name or phone…"
+                placeholder={t('Type patient name or phone…')}
                 value={patientQuery}
                 onFocus={() => setPatientDropdownOpen(true)}
                 onChange={(e) => {
@@ -773,7 +775,7 @@ export function AppointmentsPage() {
 
           <div className="form-grid-2">
             <div className="form-group">
-              <label htmlFor="na-name">Name *</label>
+              <label htmlFor="na-name">{t('Name *')}</label>
               <input
                 id="na-name"
                 className="input"
@@ -785,7 +787,7 @@ export function AppointmentsPage() {
             </div>
 
             <div className="form-group">
-              <label htmlFor="na-phone">Phone *</label>
+              <label htmlFor="na-phone">{t('Phone *')}</label>
               <input
                 id="na-phone"
                 className="input"
@@ -797,7 +799,7 @@ export function AppointmentsPage() {
             </div>
 
             <div className="form-group">
-              <label htmlFor="na-date">Date *</label>
+              <label htmlFor="na-date">{t('Date *')}</label>
               <DatePicker
                 id="na-date"
                 value={apptDate}
@@ -806,30 +808,30 @@ export function AppointmentsPage() {
             </div>
 
             <div className="form-group">
-              <label htmlFor="na-time">Time *</label>
+              <label htmlFor="na-time">{t('Time *')}</label>
               <select
                 id="na-time"
                 className="select mono"
                 value={apptTime}
                 onChange={(e) => setApptTime(e.target.value)}
               >
-                {TIME_SLOTS.map((t) => (
-                  <option key={t} value={t}>
-                    {t}
+                {TIME_SLOTS.map((slot) => (
+                  <option key={slot} value={slot}>
+                    {slot}
                   </option>
                 ))}
               </select>
             </div>
 
             <div className="form-group">
-              <label htmlFor="na-prov">Provider (Optional)</label>
+              <label htmlFor="na-prov">{t('Provider (Optional)')}</label>
               <select
                 id="na-prov"
                 className="select"
                 value={apptProviderId}
                 onChange={(e) => setApptProviderId(e.target.value)}
               >
-                <option value="">Unassigned</option>
+                <option value="">{t('Unassigned')}</option>
                 {staff
                   .filter((s) => s.role === 'doctor' || s.role === 'therapist')
                   .map((s) => (
@@ -841,14 +843,14 @@ export function AppointmentsPage() {
             </div>
 
             <div className="form-group">
-              <label htmlFor="na-srv">Treatment (Optional)</label>
+              <label htmlFor="na-srv">{t('Treatment (Optional)')}</label>
               <select
                 id="na-srv"
                 className="select"
                 value={apptTreatmentId}
                 onChange={(e) => setApptTreatmentId(e.target.value)}
               >
-                <option value="">Select later</option>
+                <option value="">{t('Select later')}</option>
                 {catalog.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name} ({formatUsd(c.priceUsd)})

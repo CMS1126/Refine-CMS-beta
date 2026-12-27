@@ -1,14 +1,23 @@
 import { Package, Plus, Search, ShoppingCart, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { useLanguage } from '../../context/LanguageContext';
 import { services } from '../../services';
 import type {
   InventoryItem,
   Patient,
   PaymentMethod,
   PosLineItem,
+  PosTransaction,
   ServiceItem,
   StaffMember,
 } from '../../types/clinic';
+import {
+  computeDiscountForPrice,
+  formatDiscountBadgeSummary,
+  formatInventoryDiscountBadgeSummary,
+  getNormalizedDiscount,
+  getNormalizedInventoryDiscount,
+} from '../../utils/discounts';
 import {
   DEFAULT_KHR_RATE,
   formatKhr,
@@ -23,6 +32,8 @@ interface LineDraft {
   uid: string;
   serviceId: string;
   description: string;
+  selectedSessions?: number;
+  bonusSessions?: number;
   category: string;
   commType: '%' | '$';
   commValue: number;
@@ -37,11 +48,31 @@ interface ChargeInvoiceModalProps {
   open: boolean;
   onClose: () => void;
   patient: Patient | null;
+  editingInvoice?: PosTransaction | null;
   staff: StaffMember[];
   catalog: ServiceItem[];
   receivedByName: string;
   onSaved: (message: string) => void;
 }
+
+interface ChargeDraft {
+  invoiceDate: string;
+  invoiceTime: string;
+  currency: CurrencyCode;
+  isPackage: boolean;
+  lines: LineDraft[];
+  doctorId: string;
+  defaultCommPct: number;
+  globalDiscType: '$' | '%';
+  globalDiscVal: number;
+  taxType: '%' | '$';
+  taxVal: number;
+  payMethod: PaymentMethod;
+  payMode: 'full' | 'partial';
+  partialAmt: string;
+}
+
+const draftKey = (patientId: string) => `refine_charge_draft_${patientId}`;
 
 function nowTimeHm(): string {
   const d = new Date();
@@ -52,11 +83,13 @@ export function ChargeInvoiceModal({
   open,
   onClose,
   patient,
+  editingInvoice = null,
   staff,
   catalog,
   receivedByName,
   onSaved,
 }: ChargeInvoiceModalProps) {
+  const { t } = useLanguage();
   const [invoiceDate, setInvoiceDate] = useState(getTodayIso());
   const [invoiceTime, setInvoiceTime] = useState(nowTimeHm());
   const [currency, setCurrency] = useState<CurrencyCode>('USD');
@@ -74,6 +107,7 @@ export function ChargeInvoiceModal({
   const [payMethod, setPayMethod] = useState<PaymentMethod>('cash');
   const [payMode, setPayMode] = useState<'full' | 'partial'>('full');
   const [partialAmt, setPartialAmt] = useState('0');
+  const [draftLoaded, setDraftLoaded] = useState(false);
 
   // Nested POS Items modal
   const [posOpen, setPosOpen] = useState(false);
@@ -83,6 +117,110 @@ export function ChargeInvoiceModal({
 
   useEffect(() => {
     if (!open) return;
+    if (editingInvoice) {
+      setInvoiceDate(editingInvoice.createdAt.slice(0, 10));
+      setInvoiceTime(editingInvoice.invoiceTime ?? nowTimeHm());
+      setCurrency(editingInvoice.currency);
+      setIsPackage(Boolean(patient?.isPackageMember));
+      const docId = editingInvoice.commissionStaffId ?? patient?.assignedSpecialistId ?? '';
+      setDoctorId(docId);
+      const doc = staff.find((s) => s.id === docId);
+      setDefaultCommPct(doc ? Math.round(doc.commissionRate * 100) : 0);
+      setLines(
+        editingInvoice.items.length > 0
+          ? editingInvoice.items.map((item, idx) => ({
+            uid: `ed-${Date.now()}-${idx}`,
+            serviceId: item.serviceId,
+            description: item.name,
+            selectedSessions: item.sessions,
+            category: item.category,
+            commType: '%',
+            commValue: 0,
+            note: item.note ?? '',
+            qty: item.quantity,
+            unitPriceUsd: item.unitPriceUsd,
+            discType: '$',
+            discValue: item.itemDiscountUsd ?? 0,
+          }))
+          : [
+            {
+              uid: `ln-${Date.now()}`,
+              serviceId: '',
+              description: '',
+              category: 'treatment',
+              commType: '%',
+              commValue: 0,
+              note: '',
+              qty: 1,
+              unitPriceUsd: 0,
+              discType: '$',
+              discValue: 0,
+            },
+          ]
+      );
+      setGlobalDiscType('$');
+      setGlobalDiscVal(editingInvoice.discountUsd);
+      setTaxType('$');
+      setTaxVal(editingInvoice.taxUsd ?? 0);
+      setPayMethod('cash');
+      if (editingInvoice.requestedPartialUsd && editingInvoice.requestedPartialUsd > 0) {
+        setPayMode('partial');
+        setPartialAmt(String(editingInvoice.requestedPartialUsd));
+      } else {
+        setPayMode('full');
+        setPartialAmt('0');
+      }
+      services.inventory.listAll().then(setInventory);
+      return;
+    }
+
+    if (patient) {
+      try {
+        const raw = localStorage.getItem(draftKey(patient.id));
+        if (raw) {
+          const d = JSON.parse(raw) as ChargeDraft;
+          setInvoiceDate(d.invoiceDate || getTodayIso());
+          setInvoiceTime(d.invoiceTime || nowTimeHm());
+          setCurrency(d.currency || 'USD');
+          setIsPackage(Boolean(d.isPackage));
+          setDoctorId(d.doctorId ?? (patient.assignedSpecialistId ?? ''));
+          setDefaultCommPct(d.defaultCommPct ?? 0);
+          setLines(
+            d.lines && d.lines.length > 0
+              ? d.lines
+              : [
+                {
+                  uid: `ln-${Date.now()}`,
+                  serviceId: '',
+                  description: '',
+                  category: 'treatment',
+                  commType: '%',
+                  commValue: 0,
+                  note: '',
+                  qty: 1,
+                  unitPriceUsd: 0,
+                  discType: '$',
+                  discValue: 0,
+                },
+              ]
+          );
+          setGlobalDiscType(d.globalDiscType || '$');
+          setGlobalDiscVal(d.globalDiscVal ?? 0);
+          setTaxType(d.taxType || '%');
+          setTaxVal(d.taxVal ?? 0);
+          setPayMethod(d.payMethod || 'cash');
+          setPayMode(d.payMode || 'full');
+          setPartialAmt(d.partialAmt ?? '0');
+          setDraftLoaded(true);
+          services.inventory.listAll().then(setInventory);
+          return;
+        }
+      } catch {
+        // Ignore malformed draft
+      }
+    }
+
+    setDraftLoaded(false);
     setInvoiceDate(getTodayIso());
     setInvoiceTime(nowTimeHm());
     setCurrency('USD');
@@ -106,13 +244,105 @@ export function ChargeInvoiceModal({
         discValue: 0,
       },
     ]);
+    setGlobalDiscType('$');
     setGlobalDiscVal(0);
+    setTaxType('%');
     setTaxVal(0);
     setPayMethod('cash');
     setPayMode('full');
     setPartialAmt('0');
     services.inventory.listAll().then(setInventory);
-  }, [open, patient, staff]);
+  }, [open, patient, staff, editingInvoice]);
+
+  useEffect(() => {
+    if (!open || !patient || editingInvoice) return;
+    const hasContent =
+      lines.some((l) => l.description.trim() || l.unitPriceUsd > 0 || l.note.trim()) ||
+      globalDiscVal > 0 ||
+      taxVal > 0;
+    try {
+      if (hasContent) {
+        const draft: ChargeDraft = {
+          invoiceDate,
+          invoiceTime,
+          currency,
+          isPackage,
+          lines,
+          doctorId,
+          defaultCommPct,
+          globalDiscType,
+          globalDiscVal,
+          taxType,
+          taxVal,
+          payMethod,
+          payMode,
+          partialAmt,
+        };
+        localStorage.setItem(draftKey(patient.id), JSON.stringify(draft));
+        setDraftLoaded(true);
+      }
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [
+    open,
+    patient,
+    editingInvoice,
+    invoiceDate,
+    invoiceTime,
+    currency,
+    isPackage,
+    lines,
+    doctorId,
+    defaultCommPct,
+    globalDiscType,
+    globalDiscVal,
+    taxType,
+    taxVal,
+    payMethod,
+    payMode,
+    partialAmt,
+  ]);
+
+  const clearDraft = () => {
+    if (!patient) return;
+    try {
+      localStorage.removeItem(draftKey(patient.id));
+    } catch {
+      // Ignore
+    }
+    setDraftLoaded(false);
+    setInvoiceDate(getTodayIso());
+    setInvoiceTime(nowTimeHm());
+    setCurrency('USD');
+    setIsPackage(Boolean(patient.isPackageMember));
+    const docId = patient.assignedSpecialistId ?? '';
+    setDoctorId(docId);
+    const doc = staff.find((s) => s.id === docId);
+    setDefaultCommPct(doc ? Math.round(doc.commissionRate * 100) : 0);
+    setLines([
+      {
+        uid: `ln-${Date.now()}`,
+        serviceId: '',
+        description: '',
+        category: 'treatment',
+        commType: '%',
+        commValue: 0,
+        note: '',
+        qty: 1,
+        unitPriceUsd: 0,
+        discType: '$',
+        discValue: 0,
+      },
+    ]);
+    setGlobalDiscType('$');
+    setGlobalDiscVal(0);
+    setTaxType('%');
+    setTaxVal(0);
+    setPayMethod('cash');
+    setPayMode('full');
+    setPartialAmt('0');
+  };
 
   const inventoryCategories = useMemo(
     () =>
@@ -179,6 +409,12 @@ export function ChargeInvoiceModal({
 
   const addPosItem = (item: InventoryItem) => {
     const price = item.retailPriceUsd ?? item.unitCostUsd;
+    const invDisc = getNormalizedInventoryDiscount(item);
+    const calc = computeDiscountForPrice(invDisc, price, 1, invoiceDate);
+    const noteParts = [item.sku];
+    if (calc.isActive && invDisc?.title) {
+      noteParts.push(invDisc.title);
+    }
     setLines((prev) => {
       const cleaned =
         prev.length === 1 && !prev[0].description && prev[0].unitPriceUsd === 0 ? [] : prev;
@@ -191,11 +427,11 @@ export function ChargeInvoiceModal({
           category: 'product',
           commType: '%',
           commValue: 0,
-          note: item.sku,
+          note: noteParts.filter(Boolean).join(' · '),
           qty: 1,
           unitPriceUsd: price,
-          discType: '$',
-          discValue: 0,
+          discType: calc.isActive ? calc.discType : '$',
+          discValue: calc.isActive ? calc.discValue : 0,
         },
       ];
     });
@@ -207,26 +443,37 @@ export function ChargeInvoiceModal({
     const validLines = lines.filter((l) => l.description.trim() && l.qty > 0);
     if (validLines.length === 0) return;
 
-    const posItems: PosLineItem[] = validLines.map((l) => ({
-      serviceId: l.serviceId || `custom-${l.uid}`,
-      name: l.description,
-      category: l.category,
-      quantity: l.qty,
-      unitPriceUsd: l.unitPriceUsd,
-      itemDiscountUsd:
-        l.discType === '%'
-          ? (l.qty * l.unitPriceUsd * l.discValue) / 100
-          : l.discValue,
-      note: l.note || undefined,
-    }));
+    const posItems: PosLineItem[] = validLines.map((l) => {
+      const totalSess =
+        (l.selectedSessions ?? (l.bonusSessions ? 1 : 0)) + (l.bonusSessions ?? 0);
+      return {
+        serviceId: l.serviceId || `custom-${l.uid}`,
+        name: l.description,
+        category: l.category,
+        quantity: l.qty,
+        sessions: totalSess > 0 ? totalSess : l.selectedSessions,
+        purchasedSessions: l.selectedSessions,
+        unitPriceUsd: l.unitPriceUsd,
+        itemDiscountUsd:
+          l.discType === '%'
+            ? (l.qty * l.unitPriceUsd * l.discValue) / 100
+            : l.discValue,
+        note: l.note || undefined,
+      };
+    });
 
     const paidAmount = saveOnly
       ? 0
       : payMode === 'full'
-      ? finalTotalUsd
-      : Math.min(finalTotalUsd, Math.max(0, Number(partialAmt) || 0));
+        ? finalTotalUsd
+        : Math.min(finalTotalUsd, Math.max(0, Number(partialAmt) || 0));
 
-    const tx = await services.pos.createCheckout({
+    const requestedPartialUsd =
+      payMode === 'partial'
+        ? Math.min(finalTotalUsd, Math.max(0, Number(partialAmt) || 0))
+        : undefined;
+
+    const payload = {
       patientId: patient.id,
       patientName: patient.name,
       currency,
@@ -235,29 +482,47 @@ export function ChargeInvoiceModal({
       discountUsd: globalDiscUsd,
       taxUsd,
       totalUsd: finalTotalUsd,
+      requestedPartialUsd: requestedPartialUsd && requestedPartialUsd > 0 ? requestedPartialUsd : undefined,
       payments:
         paidAmount > 0
           ? [
-              {
-                method: payMethod,
-                amountUsd: paidAmount,
-                date: invoiceDate,
-                receivedBy: receivedByName,
-              },
-            ]
+            {
+              method: payMethod,
+              amountUsd: paidAmount,
+              date: invoiceDate,
+              receivedBy: receivedByName,
+            },
+          ]
           : [],
       commissionStaffId: doctorId || undefined,
       commissionUsd: Number(totalCommissionUsd.toFixed(2)),
       receivedBy: paidAmount > 0 ? receivedByName : undefined,
       invoiceDate,
       invoiceTime,
-    });
+    };
+
+    const tx = editingInvoice
+      ? await services.pos.updateInvoice(editingInvoice.id, payload)
+      : await services.pos.createCheckout(payload);
+
+    if (!editingInvoice) {
+      try {
+        localStorage.removeItem(draftKey(patient.id));
+      } catch {
+        // Ignore
+      }
+      setDraftLoaded(false);
+    }
 
     onClose();
     onSaved(
-      saveOnly
-        ? `Saved pending invoice ${tx.receiptNumber}`
-        : `Invoice ${tx.receiptNumber} completed (${formatUsd(paidAmount)} paid)`
+      editingInvoice
+        ? saveOnly
+          ? `Updated invoice ${tx.receiptNumber}`
+          : `Updated & completed invoice ${tx.receiptNumber}`
+        : saveOnly
+          ? `Saved pending invoice ${tx.receiptNumber}`
+          : `Invoice ${tx.receiptNumber} completed (${formatUsd(paidAmount)} paid)`
     );
   };
 
@@ -266,13 +531,27 @@ export function ChargeInvoiceModal({
       <Modal
         open={open}
         onClose={onClose}
-        title="Create Charge / Invoice"
+        title={
+          editingInvoice
+            ? `Edit Invoice · ${editingInvoice.receiptNumber}`
+            : 'Create Charge / Invoice'
+        }
         subtitle="Record services and POS items."
-        size="lg"
+        size="xl"
         footer={
           <>
+            {!editingInvoice && draftLoaded && (
+              <button
+                type="button"
+                className="btn btn-lg btn-danger-outline"
+                style={{ marginRight: 'auto' }}
+                onClick={clearDraft}
+              >
+                {t('Clear Draft')}
+              </button>
+            )}
             <button type="button" className="btn btn-lg" onClick={onClose}>
-              Cancel
+              {t('Cancel')}
             </button>
             <button
               type="button"
@@ -280,15 +559,7 @@ export function ChargeInvoiceModal({
               disabled={finalTotalUsd <= 0}
               onClick={() => void handleSubmit(true)}
             >
-              Save Invoice Only
-            </button>
-            <button
-              type="button"
-              className="btn btn-lg btn-emerald"
-              disabled={finalTotalUsd <= 0}
-              onClick={() => void handleSubmit(false)}
-            >
-              Pay &amp; Complete
+              {t('Save Invoice Only')}
             </button>
           </>
         }
@@ -302,7 +573,7 @@ export function ChargeInvoiceModal({
           }}
         >
           <div className="form-group">
-            <label>Patient *</label>
+            <label>{t('Patient *')}</label>
             <input
               className="input"
               readOnly
@@ -310,11 +581,11 @@ export function ChargeInvoiceModal({
             />
           </div>
           <div className="form-group">
-            <label>Invoice Date *</label>
+            <label>{t('Invoice Date *')}</label>
             <DatePicker value={invoiceDate} onChange={setInvoiceDate} />
           </div>
           <div className="form-group">
-            <label>Invoice Time *</label>
+            <label>{t('Invoice Time *')}</label>
             <input
               type="time"
               className="input mono"
@@ -323,7 +594,7 @@ export function ChargeInvoiceModal({
             />
           </div>
           <div className="form-group">
-            <label>Currency *</label>
+            <label>{t('Currency *')}</label>
             <select
               className="select"
               value={currency}
@@ -388,13 +659,12 @@ export function ChargeInvoiceModal({
           <table className="table">
             <thead>
               <tr>
-                <th>Description</th>
-                <th>Commission</th>
-                <th>Note</th>
-                <th style={{ width: 70 }}>Qty</th>
-                <th style={{ width: 100 }}>Unit Price</th>
-                <th style={{ width: 130 }}>Item Discount</th>
-                <th style={{ textAlign: 'right' }}>Amount</th>
+                <th>{t('Description')}</th>
+                <th>{t('Note')}</th>
+                <th style={{ width: 76 }}>{t('Qty')}</th>
+                <th style={{ width: 108 }}>{t('Unit Price')}</th>
+                <th style={{ width: 140 }}>{t('Item Discount')}</th>
+                <th style={{ textAlign: 'right' }}>{t('Amount')}</th>
                 <th style={{ width: 42 }} />
               </tr>
             </thead>
@@ -402,79 +672,134 @@ export function ChargeInvoiceModal({
               {lines.map((ln) => (
                 <tr key={ln.uid}>
                   <td>
-                    <select
-                      className="select"
-                      value={ln.serviceId}
-                      onChange={(e) => {
-                        const srv = catalog.find((c) => c.id === e.target.value);
-                        setLines((prev) =>
-                          prev.map((x) =>
-                            x.uid === ln.uid
-                              ? {
-                                  ...x,
-                                  serviceId: srv?.id ?? '',
-                                  description: srv?.name ?? '',
-                                  category: srv?.category ?? 'treatment',
-                                  unitPriceUsd: srv?.priceUsd ?? 0,
+                    {(() => {
+                      const selectedSrv = catalog.find((c) => c.id === ln.serviceId);
+                      const tiers =
+                        selectedSrv?.sessionTiers && selectedSrv.sessionTiers.length > 1
+                          ? selectedSrv.sessionTiers
+                          : null;
+                      return (
+                        <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                          <select
+                            className="select"
+                            style={{ minWidth: 165 }}
+                            value={ln.serviceId}
+                            onChange={(e) => {
+                              const srv = catalog.find((c) => c.id === e.target.value);
+                              const firstTier = srv?.sessionTiers?.[0];
+                              const basePrice = firstTier?.priceUsd ?? srv?.priceUsd ?? 0;
+                              const sessNum = firstTier?.sessions ?? 1;
+                              const disc = getNormalizedDiscount(srv);
+                              const calc = computeDiscountForPrice(
+                                disc,
+                                basePrice,
+                                sessNum,
+                                invoiceDate
+                              );
+                              const noteParts: string[] = [];
+                              if (firstTier) {
+                                noteParts.push(
+                                  `${firstTier.sessions} ${firstTier.sessions === 1 ? 'Session' : 'Sessions'
+                                  }`
+                                );
+                              }
+                              if (calc.bonusSessions > 0) {
+                                noteParts.push(`+${calc.bonusSessions} Free`);
+                              } else if (calc.isActive && disc?.title) {
+                                noteParts.push(disc.title);
+                              }
+                              setLines((prev) =>
+                                prev.map((x) =>
+                                  x.uid === ln.uid
+                                    ? {
+                                      ...x,
+                                      serviceId: srv?.id ?? '',
+                                      description: srv?.name ?? '',
+                                      selectedSessions: firstTier?.sessions,
+                                      bonusSessions: calc.bonusSessions || undefined,
+                                      note: noteParts.length > 0 ? noteParts.join(' · ') : '',
+                                      category: srv?.category ?? 'treatment',
+                                      unitPriceUsd: basePrice,
+                                      discType: calc.isActive ? calc.discType : '$',
+                                      discValue: calc.isActive ? calc.discValue : 0,
+                                    }
+                                    : x
+                                )
+                              );
+                            }}
+                          >
+                            <option value="">{t('-- Select Service --')}</option>
+                            {catalog.map((c) => {
+                              const badge = formatDiscountBadgeSummary(c);
+                              return (
+                                <option key={c.id} value={c.id}>
+                                  {c.name}
+                                  {badge.status === 'active' ? ` [${badge.summary}]` : ''}
+                                </option>
+                              );
+                            })}
+                            {ln.serviceId && !catalog.some((c) => c.id === ln.serviceId) && (
+                              <option value={ln.serviceId}>{ln.description}</option>
+                            )}
+                          </select>
+
+                          {tiers && (
+                            <select
+                              className="select mono"
+                              style={{ width: 135 }}
+                              value={ln.selectedSessions ?? tiers[0].sessions}
+                              onChange={(e) => {
+                                const sess = Number(e.target.value);
+                                const foundTier = tiers.find((tierItem) => tierItem.sessions === sess);
+                                if (!foundTier) return;
+                                const disc = getNormalizedDiscount(selectedSrv);
+                                const calc = computeDiscountForPrice(
+                                  disc,
+                                  foundTier.priceUsd,
+                                  foundTier.sessions,
+                                  invoiceDate
+                                );
+                                const noteParts = [
+                                  `${foundTier.sessions} ${foundTier.sessions === 1 ? 'Session' : 'Sessions'
+                                  }`,
+                                ];
+                                if (calc.bonusSessions > 0) {
+                                  noteParts.push(`+${calc.bonusSessions} Free`);
+                                } else if (calc.isActive && disc?.title) {
+                                  noteParts.push(disc.title);
                                 }
-                              : x
-                          )
-                        );
-                      }}
-                    >
-                      <option value="">-- Select Service --</option>
-                      {catalog.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.name} (${c.priceUsd})
-                        </option>
-                      ))}
-                      {ln.serviceId && !catalog.some((c) => c.id === ln.serviceId) && (
-                        <option value={ln.serviceId}>{ln.description}</option>
-                      )}
-                    </select>
-                  </td>
-                  <td>
-                    <div style={{ display: 'flex', gap: 4 }}>
-                      <select
-                        className="select"
-                        style={{ width: 52, padding: '0 4px' }}
-                        value={ln.commType}
-                        onChange={(e) =>
-                          setLines((prev) =>
-                            prev.map((x) =>
-                              x.uid === ln.uid
-                                ? { ...x, commType: e.target.value as '%' | '$' }
-                                : x
-                            )
-                          )
-                        }
-                      >
-                        <option value="%">%</option>
-                        <option value="$">$</option>
-                      </select>
-                      <input
-                        type="number"
-                        min="0"
-                        className="input mono"
-                        style={{ width: 62 }}
-                        placeholder="Auto"
-                        value={ln.commValue || ''}
-                        onChange={(e) =>
-                          setLines((prev) =>
-                            prev.map((x) =>
-                              x.uid === ln.uid
-                                ? { ...x, commValue: Number(e.target.value) || 0 }
-                                : x
-                            )
-                          )
-                        }
-                      />
-                    </div>
+                                setLines((prev) =>
+                                  prev.map((x) =>
+                                    x.uid === ln.uid
+                                      ? {
+                                        ...x,
+                                        selectedSessions: foundTier.sessions,
+                                        bonusSessions: calc.bonusSessions || undefined,
+                                        unitPriceUsd: foundTier.priceUsd,
+                                        discType: calc.isActive ? calc.discType : '$',
+                                        discValue: calc.isActive ? calc.discValue : 0,
+                                        note: noteParts.join(' · '),
+                                      }
+                                      : x
+                                  )
+                                );
+                              }}
+                            >
+                              {tiers.map((t) => (
+                                <option key={t.sessions} value={t.sessions}>
+                                  {t.sessions} {t.sessions === 1 ? 'Sess' : 'Sess'} (${t.priceUsd})
+                                </option>
+                              ))}
+                            </select>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </td>
                   <td>
                     <input
                       className="input"
-                      style={{ width: 88 }}
+                      style={{ width: 110 }}
                       placeholder="Note"
                       value={ln.note}
                       onChange={(e) =>
@@ -491,13 +816,21 @@ export function ChargeInvoiceModal({
                       type="number"
                       min="1"
                       className="input mono"
-                      value={ln.qty}
+                      style={{ width: 72, padding: '0 8px', textAlign: 'center' }}
+                      value={ln.qty || ''}
                       onChange={(e) =>
                         setLines((prev) =>
                           prev.map((x) =>
                             x.uid === ln.uid
-                              ? { ...x, qty: Math.max(1, Number(e.target.value) || 1) }
+                              ? { ...x, qty: e.target.value === '' ? 0 : Math.max(0, Number(e.target.value) || 0) }
                               : x
+                          )
+                        )
+                      }
+                      onBlur={() =>
+                        setLines((prev) =>
+                          prev.map((x) =>
+                            x.uid === ln.uid && x.qty < 1 ? { ...x, qty: 1 } : x
                           )
                         )
                       }
@@ -509,6 +842,7 @@ export function ChargeInvoiceModal({
                       step="0.01"
                       min="0"
                       className="input mono"
+                      style={{ width: 96, padding: '0 8px' }}
                       value={ln.unitPriceUsd}
                       onChange={(e) =>
                         setLines((prev) =>
@@ -544,6 +878,7 @@ export function ChargeInvoiceModal({
                         type="number"
                         min="0"
                         className="input mono"
+                        style={{ width: 72, padding: '0 8px' }}
                         value={ln.discValue || ''}
                         placeholder="0"
                         onChange={(e) =>
@@ -583,7 +918,7 @@ export function ChargeInvoiceModal({
         <div className="form-grid-2">
           <div className="card" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div className="form-group">
-              <label>Select Doctor *</label>
+              <label>{t('Select Doctor *')}</label>
               <select
                 className="select"
                 value={doctorId}
@@ -594,84 +929,49 @@ export function ChargeInvoiceModal({
                   setDefaultCommPct(found ? Math.round(found.commissionRate * 100) : 0);
                 }}
               >
-                <option value="">-- Select Doctor --</option>
+                <option value="">{t('-- Select Doctor --')}</option>
                 {staff
                   .filter((s) => s.role === 'doctor' || s.role === 'nurse')
                   .map((s) => (
                     <option key={s.id} value={s.id}>
-                      {s.name} ({Math.round(s.commissionRate * 100)}%)
+                      {s.name}
                     </option>
                   ))}
               </select>
             </div>
-            <div className="form-grid-2">
-              <div className="form-group">
-                <label>Default Comm (%)</label>
-                <input
-                  type="number"
-                  min="0"
-                  max="100"
-                  className="input mono"
-                  value={defaultCommPct}
-                  onChange={(e) => setDefaultCommPct(Number(e.target.value) || 0)}
-                />
-              </div>
-              <div className="form-group">
-                <label>Commission Amount</label>
-                <input
-                  className="input mono"
-                  readOnly
-                  value={formatUsd(totalCommissionUsd)}
-                />
-              </div>
-            </div>
 
-            <div className="form-grid-2">
-              <div className="form-group">
-                <label>Payment Method</label>
-                <select
-                  className="select"
-                  value={payMethod}
-                  onChange={(e) => setPayMethod(e.target.value as PaymentMethod)}
-                >
-                  <option value="cash">Cash</option>
-                  <option value="aba">ABA</option>
-                  <option value="acleda">ACLEDA</option>
-                  <option value="wing">Wing</option>
-                </select>
-              </div>
-              <div className="form-group">
-                <label>Payment Mode</label>
-                <div style={{ display: 'flex', gap: 10, height: 38, alignItems: 'center' }}>
-                  <label className="checkbox-row">
-                    <input
-                      type="radio"
-                      checked={payMode === 'full'}
-                      onChange={() => setPayMode('full')}
-                    />
-                    Full
-                  </label>
-                  <label className="checkbox-row">
-                    <input
-                      type="radio"
-                      checked={payMode === 'partial'}
-                      onChange={() => setPayMode('partial')}
-                    />
-                    Partial
-                  </label>
-                </div>
+            <div className="form-group">
+              <label>{t('Payment Mode')}</label>
+              <div style={{ display: 'flex', gap: 12, height: 38, alignItems: 'center' }}>
+                <label className="checkbox-row">
+                  <input
+                    type="radio"
+                    checked={payMode === 'full'}
+                    onChange={() => setPayMode('full')}
+                  />
+                  {t('Full')}
+                </label>
+                <label className="checkbox-row">
+                  <input
+                    type="radio"
+                    checked={payMode === 'partial'}
+                    onChange={() => setPayMode('partial')}
+                  />
+                  {t('Partial')}
+                </label>
               </div>
             </div>
 
             {payMode === 'partial' && (
               <div className="form-group">
-                <label>Amount Received ($)</label>
+                <label>{t('Partial Payment to Receive ($)')}</label>
                 <input
                   type="number"
                   step="0.01"
                   min="0"
                   max={finalTotalUsd}
                   className="input mono"
+                  placeholder="Enter partial amount"
                   value={partialAmt}
                   onChange={(e) => setPartialAmt(e.target.value)}
                 />
@@ -681,11 +981,11 @@ export function ChargeInvoiceModal({
 
           <div className="card" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
-              <span>Subtotal</span>
+              <span>{t('Subtotal')}</span>
               <strong className="mono">{formatUsd(subtotalUsd)}</strong>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-              <span style={{ fontSize: 13 }}>Global Discount</span>
+              <span style={{ fontSize: 13 }}>{t('Global Discount')}</span>
               <div style={{ display: 'flex', gap: 4, width: 150 }}>
                 <select
                   className="select"
@@ -707,7 +1007,7 @@ export function ChargeInvoiceModal({
               </div>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-              <span style={{ fontSize: 13 }}>Tax</span>
+              <span style={{ fontSize: 13 }}>{t('Tax')}</span>
               <div style={{ display: 'flex', gap: 4, width: 150 }}>
                 <select
                   className="select"
@@ -729,6 +1029,49 @@ export function ChargeInvoiceModal({
               </div>
             </div>
 
+            {payMode === 'partial' && (
+              <div
+                style={{
+                  background: 'rgba(37, 99, 235, 0.1)',
+                  border: '1px solid rgba(37, 99, 235, 0.3)',
+                  borderRadius: 12,
+                  padding: '10px 14px',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                }}
+              >
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: 12.5, color: '#2563eb' }}>
+                    {t('Partial Payment to Receive')}
+                  </div>
+                  <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                    {t('Remaining later:')}{' '}
+                    <span className="mono">
+                      {formatUsd(
+                        Math.max(
+                          0,
+                          finalTotalUsd -
+                          Math.min(finalTotalUsd, Math.max(0, Number(partialAmt) || 0))
+                        )
+                      )}
+                    </span>
+                  </div>
+                </div>
+                <div style={{ textAlign: 'right' }}>
+                  <div className="mono" style={{ fontSize: 18, fontWeight: 800, color: '#2563eb' }}>
+                    {formatUsd(Math.min(finalTotalUsd, Math.max(0, Number(partialAmt) || 0)))}
+                  </div>
+                  <div className="mono" style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                    {formatKhr(
+                      Math.min(finalTotalUsd, Math.max(0, Number(partialAmt) || 0)) *
+                      DEFAULT_KHR_RATE
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+
             <div
               style={{
                 marginTop: 'auto',
@@ -742,9 +1085,9 @@ export function ChargeInvoiceModal({
               }}
             >
               <div>
-                <div style={{ fontWeight: 700, fontSize: 14 }}>Final Total</div>
+                <div style={{ fontWeight: 700, fontSize: 14 }}>{t('Final Total')}</div>
                 <div style={{ fontSize: 11, opacity: 0.75 }}>
-                  Sum minus discounts &amp; plus tax
+                  {t('Sum minus discounts & plus tax')}
                 </div>
               </div>
               <div style={{ textAlign: 'right' }}>
@@ -807,40 +1150,66 @@ export function ChargeInvoiceModal({
             gap: 12,
           }}
         >
-          {filteredPosItems.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className="card"
-              onClick={() => addPosItem(item)}
-              style={{
-                padding: 12,
-                textAlign: 'left',
-                cursor: 'pointer',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 6,
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Package size={18} style={{ color: 'var(--lapeau-primary)' }} />
-                {item.category && (
-                  <span className="badge badge-neutral" style={{ fontSize: 10 }}>
-                    {item.category}
+          {filteredPosItems.map((item) => {
+            const basePrice = item.retailPriceUsd ?? item.unitCostUsd;
+            const badge = formatInventoryDiscountBadgeSummary(item);
+            const calc = computeDiscountForPrice(
+              getNormalizedInventoryDiscount(item),
+              basePrice,
+              1,
+              invoiceDate
+            );
+            return (
+              <button
+                key={item.id}
+                type="button"
+                className="card"
+                onClick={() => addPosItem(item)}
+                style={{
+                  padding: 12,
+                  textAlign: 'left',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 6,
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                  <Package size={18} style={{ color: 'var(--lapeau-primary)' }} />
+                  <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                    {badge.status === 'active' && (
+                      <span className="badge badge-success" style={{ fontSize: 10 }}>
+                        {badge.summary}
+                      </span>
+                    )}
+                    {item.category && (
+                      <span className="badge badge-neutral" style={{ fontSize: 10 }}>
+                        {item.category}
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <div style={{ fontWeight: 700, fontSize: 13 }}>{item.name}</div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 'auto' }}>
+                  <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                    Stock: {item.stockQty}
                   </span>
-                )}
-              </div>
-              <div style={{ fontWeight: 700, fontSize: 13 }}>{item.name}</div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 'auto' }}>
-                <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
-                  Stock: {item.stockQty}
-                </span>
-                <strong className="mono" style={{ color: 'var(--action-blue)' }}>
-                  {formatUsd(item.retailPriceUsd ?? item.unitCostUsd)}
-                </strong>
-              </div>
-            </button>
-          ))}
+                  <strong className="mono" style={{ color: calc.isActive && calc.savedUsd > 0 ? '#059669' : 'var(--action-blue)' }}>
+                    {calc.isActive && calc.savedUsd > 0 ? (
+                      <>
+                        <span style={{ textDecoration: 'line-through', color: 'var(--text-muted)', marginRight: 5, fontWeight: 500 }}>
+                          {formatUsd(basePrice)}
+                        </span>
+                        {formatUsd(calc.finalPriceUsd)}
+                      </>
+                    ) : (
+                      formatUsd(basePrice)
+                    )}
+                  </strong>
+                </div>
+              </button>
+            );
+          })}
         </div>
       </Modal>
     </>

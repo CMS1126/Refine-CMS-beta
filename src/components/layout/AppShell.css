@@ -213,10 +213,9 @@
 
 .main-content {
   flex: 1;
-  padding: 20px;
-  max-width: 1360px;
+  padding: 20px 24px;
+  max-width: none;
   width: 100%;
-  margin: 0 auto;
 }
 
 /* Mobile drawer backdrop */

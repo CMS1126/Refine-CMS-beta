@@ -1,0 +1,30 @@
+export const STORAGE_KEYS = {
+  patients: 'refine_mock_patients_v1',
+  transactions: 'refine_mock_transactions_v1',
+  notes: 'refine_mock_notes_v1',
+  clinicalRecords: 'refine_mock_clinical_records_v1',
+  staff: 'refine_mock_staff_v1',
+  packages: 'refine_mock_packages_v1',
+  catalog: 'refine_mock_catalog_v2',
+  inventory: 'refine_mock_inventory_v1',
+  stockUsage: 'refine_mock_stock_usage_v1',
+} as const;
+
+export function loadMockList<T>(key: string, fallback: T[]): T[] {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as T[]) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export function saveMockList<T>(key: string, items: T[]): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(items));
+  } catch {
+    // Ignore storage quota errors
+  }
+}

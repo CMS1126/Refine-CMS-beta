@@ -1,13 +1,15 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from './components/layout/AppShell';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { LanguageProvider } from './context/LanguageContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { AppointmentsPage } from './pages/AppointmentsPage';
+import { CheckoutPage } from './pages/CheckoutPage';
+import { InventoryManagementPage } from './pages/InventoryManagementPage';
 import { InventoryPage } from './pages/InventoryPage';
 import { LoginPage } from './pages/LoginPage';
 import { PatientDetailPage } from './pages/PatientDetailPage';
 import { PatientsPage } from './pages/PatientsPage';
-import { PosPage } from './pages/PosPage';
 import { ReportsPage } from './pages/ReportsPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { StaffPage } from './pages/StaffPage';
@@ -25,11 +27,14 @@ function AppRoutes() {
         <Route path="/" element={<PatientsPage />} />
         <Route path="/patient/:id" element={<PatientDetailPage />} />
         <Route path="/appointments" element={<AppointmentsPage />} />
-        <Route path="/invoices" element={<PosPage />} />
-        <Route path="/staff" element={<StaffPage />} />
+        <Route path="/invoices" element={<Navigate to="/reports?tab=invoices" replace />} />
+        <Route path="/checkout" element={<CheckoutPage />} />
+        <Route path="/staff" element={<Navigate to="/settings?tab=staff" replace />} />
         <Route path="/staff/:id/performance" element={<StaffPage />} />
         <Route path="/services" element={<InventoryPage initialTab="services" />} />
         <Route path="/inventory" element={<InventoryPage initialTab="inventory" />} />
+        <Route path="/inventory-management" element={<InventoryManagementPage />} />
+        <Route path="/inventory-management/:id" element={<InventoryManagementPage />} />
         <Route path="/reports" element={<ReportsPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
@@ -40,13 +45,15 @@ function AppRoutes() {
 
 export function App() {
   return (
-    <ThemeProvider>
-      <AuthProvider>
-        <BrowserRouter>
-          <AppRoutes />
-        </BrowserRouter>
-      </AuthProvider>
-    </ThemeProvider>
+    <LanguageProvider>
+      <ThemeProvider>
+        <AuthProvider>
+          <BrowserRouter>
+            <AppRoutes />
+          </BrowserRouter>
+        </AuthProvider>
+      </ThemeProvider>
+    </LanguageProvider>
   );
 }
 

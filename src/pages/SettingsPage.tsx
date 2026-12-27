@@ -9,10 +9,12 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLanguage } from '../context/LanguageContext';
 import { services } from '../services';
 import type { ClinicSettings, Gender } from '../types/clinic';
 import { parseSpreadsheetFile, pickField } from '../utils/excelImport';
+import { StaffPage } from './StaffPage';
 
 const VISIBILITY_ITEMS: Array<{
   key: keyof ClinicSettings['uiVisibility'];
@@ -30,8 +32,12 @@ const VISIBILITY_ITEMS: Array<{
   { key: 'notes', label: 'Notes' },
 ];
 
-export function SettingsPage() {
+export function SettingsPage({ initialTab }: { initialTab?: 'general' | 'staff' } = {}) {
   const navigate = useNavigate();
+  const { t } = useLanguage();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeTab: 'general' | 'staff' =
+    searchParams.get('tab') === 'staff' || initialTab === 'staff' ? 'staff' : 'general';
   const [settings, setSettings] = useState<ClinicSettings | null>(null);
   const [patientCount, setPatientCount] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
@@ -90,26 +96,62 @@ export function SettingsPage() {
     showToast('Patients exported successfully');
   };
 
+  const setTab = (next: 'general' | 'staff') => {
+    setSearchParams(next === 'staff' ? { tab: 'staff' } : {}, { replace: true });
+  };
+
   return (
-    <form
-      onSubmit={handleSave}
-      style={{ display: 'flex', flexDirection: 'column', gap: 16, paddingBottom: 24 }}
-    >
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16, paddingBottom: 24 }}>
       {toast && <div className="toast-banner">{toast}</div>}
 
-      <div>
-        <h2 style={{ margin: 0, fontSize: 24, fontWeight: 800 }}>System Settings</h2>
-        <p style={{ margin: '2px 0 0', fontSize: 13, color: 'var(--text-muted)' }}>
-          Configure clinic and business parameters
-        </p>
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 12,
+        }}
+      >
+        <div>
+          <h2 style={{ margin: 0, fontSize: 24, fontWeight: 800 }}>{t('System Settings')}</h2>
+          <p style={{ margin: '2px 0 0', fontSize: 13, color: 'var(--text-muted)' }}>
+            {t('Configure clinic parameters, visibility, and staff directory')}
+          </p>
+        </div>
+
+        <div className="segmented">
+          <button
+            type="button"
+            className={`segmented-btn ${activeTab === 'general' ? 'active' : ''}`}
+            onClick={() => setTab('general')}
+          >
+            {t('System Settings')}
+          </button>
+          <button
+            type="button"
+            className={`segmented-btn ${activeTab === 'staff' ? 'active' : ''}`}
+            onClick={() => setTab('staff')}
+          >
+            {t('Staff List')}
+          </button>
+        </div>
       </div>
+
+      {activeTab === 'staff' ? (
+        <StaffPage embedded />
+      ) : (
+        <form
+          onSubmit={handleSave}
+          style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
+        >
 
       {/* Section 1: Quick Actions & Overview */}
       <div className="card">
         <div className="card-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <Zap size={16} style={{ color: '#f59e0b' }} />
-            <h3 className="card-title">Quick Actions &amp; Overview</h3>
+            <h3 className="card-title">{t('Quick Actions & Overview')}</h3>
           </div>
         </div>
         <div className="card-body">
@@ -141,7 +183,7 @@ export function SettingsPage() {
               </div>
               <div>
                 <div style={{ fontSize: 11, fontWeight: 800, color: '#2563eb' }}>
-                  TOTAL CUSTOMERS
+                  {t('TOTAL CUSTOMERS')}
                 </div>
                 <div className="mono" style={{ fontSize: 28, fontWeight: 800, color: '#1e3a8a' }}>
                   {patientCount}
@@ -151,7 +193,7 @@ export function SettingsPage() {
 
             <button
               type="button"
-              onClick={() => navigate('/invoices')}
+              onClick={() => navigate('/reports?tab=invoices')}
               style={{
                 padding: 16,
                 borderRadius: 12,
@@ -180,10 +222,10 @@ export function SettingsPage() {
               </div>
               <div>
                 <div style={{ fontSize: 12, fontWeight: 800, color: '#3730a3' }}>
-                  INV HISTORY
+                  {t('INV HISTORY')}
                 </div>
                 <div style={{ fontSize: 13, color: '#4f46e5', fontWeight: 600 }}>
-                  View all clinic invoices
+                  {t('View all clinic invoices')}
                 </div>
               </div>
             </button>
@@ -194,12 +236,12 @@ export function SettingsPage() {
       {/* Section 2: Clinic Information */}
       <div className="card">
         <div className="card-header">
-          <h3 className="card-title">Clinic Information</h3>
+          <h3 className="card-title">{t('Clinic Information')}</h3>
         </div>
         <div className="card-body">
           <div className="form-grid-2">
             <div className="form-group" style={{ gridColumn: '1 / -1' }}>
-              <label>Clinic Logo</label>
+              <label>{t('Clinic Logo')}</label>
               <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
                 <label
                   style={{
@@ -248,7 +290,7 @@ export function SettingsPage() {
             </div>
 
             <div className="form-group">
-              <label>Clinic Name *</label>
+              <label>{t('Clinic Name *')}</label>
               <input
                 className="input"
                 required
@@ -257,7 +299,7 @@ export function SettingsPage() {
               />
             </div>
             <div className="form-group">
-              <label>Phone</label>
+              <label>{t('Phone')}</label>
               <input
                 className="input mono"
                 value={settings.phone}
@@ -265,7 +307,7 @@ export function SettingsPage() {
               />
             </div>
             <div className="form-group" style={{ gridColumn: '1 / -1' }}>
-              <label>Address</label>
+              <label>{t('Address')}</label>
               <input
                 className="input"
                 value={settings.address}
@@ -279,12 +321,12 @@ export function SettingsPage() {
       {/* Section 3: Business Configuration */}
       <div className="card">
         <div className="card-header">
-          <h3 className="card-title">Business Configuration</h3>
+          <h3 className="card-title">{t('Business Configuration')}</h3>
         </div>
         <div className="card-body">
           <div className="form-grid-2">
             <div className="form-group">
-              <label>Default Commission Rate (%)</label>
+              <label>{t('Default Commission Rate (%)')}</label>
               <input
                 type="number"
                 step="0.1"
@@ -296,7 +338,7 @@ export function SettingsPage() {
               />
             </div>
             <div className="form-group">
-              <label>Invoice Prefix</label>
+              <label>{t('Invoice Prefix')}</label>
               <input
                 className="input mono"
                 placeholder="e.g. INV-"
@@ -305,7 +347,7 @@ export function SettingsPage() {
               />
             </div>
             <div className="form-group">
-              <label>Invoice Sequence Start</label>
+              <label>{t('Invoice Sequence Start')}</label>
               <input
                 type="number"
                 className="input mono"
@@ -316,11 +358,11 @@ export function SettingsPage() {
               />
             </div>
             <div className="form-group">
-              <label>Currency Options</label>
+              <label>{t('Currency Options')}</label>
               <input className="input mono" value="USD ($) · KHR (៛)" readOnly />
             </div>
             <div className="form-group" style={{ gridColumn: '1 / -1' }}>
-              <label>Business Hours</label>
+              <label>{t('Business Hours')}</label>
               <textarea
                 className="textarea"
                 rows={2}
@@ -329,7 +371,7 @@ export function SettingsPage() {
               />
             </div>
             <div className="form-group" style={{ gridColumn: '1 / -1' }}>
-              <label>Holidays</label>
+              <label>{t('Holidays')}</label>
               <textarea
                 className="textarea"
                 rows={2}
@@ -347,10 +389,10 @@ export function SettingsPage() {
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <Eye size={16} />
-              <h3 className="card-title">UI Visibility Settings</h3>
+              <h3 className="card-title">{t('UI Visibility Settings')}</h3>
             </div>
             <p className="card-subtitle">
-              Toggle which action buttons are visible on the Patient Details page.
+              {t('Toggle which action buttons are visible on the Patient Details page.')}
             </p>
           </div>
         </div>
@@ -374,7 +416,7 @@ export function SettingsPage() {
                 >
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontWeight: 600 }}>
                     <Eye size={14} style={{ color: '#3b82f6' }} />
-                    {label}
+                    {t(label)}
                   </span>
                   <input
                     type="checkbox"
@@ -399,16 +441,16 @@ export function SettingsPage() {
       {/* Section 5: Data Management */}
       <div className="card">
         <div className="card-header">
-          <h3 className="card-title">Data Management</h3>
+          <h3 className="card-title">{t('Data Management')}</h3>
         </div>
         <div className="card-body" style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <button type="button" className="btn" onClick={() => void handleExportPatients()}>
             <Download size={14} />
-            Export Patients
+            {t('Export Patients')}
           </button>
           <label className="btn" style={{ cursor: 'pointer' }}>
             <Upload size={14} />
-            Import Patients
+            {t('Import Patients')}
             <input
               type="file"
               accept=".csv,.xlsx,.xls"
@@ -449,9 +491,11 @@ export function SettingsPage() {
       <div style={{ display: 'flex', justifyContent: 'flex-end', position: 'sticky', bottom: 16 }}>
         <button type="submit" className="btn btn-blue btn-lg" style={{ boxShadow: 'var(--shadow-md)' }}>
           <Save size={16} />
-          Save All Settings
+          {t('Save All Settings')}
         </button>
       </div>
-    </form>
+        </form>
+      )}
+    </div>
   );
 }

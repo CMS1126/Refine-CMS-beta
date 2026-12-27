@@ -14,18 +14,37 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
+import * as XLSX from 'xlsx';
 import { DatePicker } from '../components/ui/DatePicker';
 import { Modal } from '../components/ui/Modal';
+import { useLanguage } from '../context/LanguageContext';
 import { services } from '../services';
-import type { InventoryItem, ServiceItem } from '../types/clinic';
+import type {
+  BundledInventoryEntry,
+  BundledServiceEntry,
+  DiscountSchemeType,
+  InventoryItem,
+  ServiceDiscount,
+  ServiceItem,
+  ServiceSessionTier,
+} from '../types/clinic';
+import {
+  computeDiscountForPrice,
+  formatDiscountBadgeSummary,
+  formatInventoryDiscountBadgeSummary,
+  getDiscountStatus,
+  getNormalizedDiscount,
+  getNormalizedInventoryDiscount,
+} from '../utils/discounts';
 import { parseSpreadsheetFile, pickField } from '../utils/excelImport';
-import { formatDateDdMmYyyy, formatUsd } from '../utils/format';
+import { formatDateDdMmYyyy, formatUsd, getTodayIso } from '../utils/format';
 
 interface InventoryPageProps {
   initialTab?: 'inventory' | 'services';
 }
 
 export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) {
+  const { t } = useLanguage();
   const [inventory, setInventory] = useState<InventoryItem[]>([]);
   const [catalog, setCatalog] = useState<ServiceItem[]>([]);
   const [serviceCats, setServiceCats] = useState<string[]>([]);
@@ -39,24 +58,32 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
   const [editingService, setEditingService] = useState<ServiceItem | null>(null);
   const [srvName, setSrvName] = useState('');
   const [srvCat, setSrvCat] = useState('other');
-  const [srvPrice, setSrvPrice] = useState('');
+  const [srvTiers, setSrvTiers] = useState<ServiceSessionTier[]>([{ sessions: 1, priceUsd: 0 }]);
   const [srvDesc, setSrvDesc] = useState('');
 
   // Nested Add Category Modal (Services)
   const [addCatOpen, setAddCatOpen] = useState(false);
   const [newCatName, setNewCatName] = useState('');
 
-  // Discount & Package Modal (Services)
-  const [pkgTarget, setPkgTarget] = useState<{
-    service: ServiceItem;
-    includeDiscount: boolean;
-  } | null>(null);
+  // Service Discount Modal (Services)
+  const [discTarget, setDiscTarget] = useState<ServiceItem | null>(null);
+  const [discScheme, setDiscScheme] = useState<DiscountSchemeType>('percent');
   const [discTitle, setDiscTitle] = useState('');
+  const [discVal, setDiscVal] = useState('10');
+  const [discBuySess, setDiscBuySess] = useState('3');
+  const [discBonusSess, setDiscBonusSess] = useState('1');
+  const [discSessionsScope, setDiscSessionsScope] = useState<number[]>([]);
+  const [discHasDates, setDiscHasDates] = useState(false);
   const [discStart, setDiscStart] = useState('');
   const [discEnd, setDiscEnd] = useState('');
-  const [discPct, setDiscPct] = useState('0');
-  const [bundledSrvIds, setBundledSrvIds] = useState<string[]>([]);
-  const [bundledInvIds, setBundledInvIds] = useState<string[]>([]);
+  const [discApplyCategory, setDiscApplyCategory] = useState(false);
+  const [bundledServices, setBundledServices] = useState<BundledServiceEntry[]>([]);
+  const [bundledInventory, setBundledInventory] = useState<BundledInventoryEntry[]>([]);
+  const [pickBundleSrvId, setPickBundleSrvId] = useState('');
+  const [pickBundleSrvSess, setPickBundleSrvSess] = useState('1');
+  const [pickBundleInvId, setPickBundleInvId] = useState('');
+  const [pickBundleInvQty, setPickBundleInvQty] = useState('1');
+  const [pkgTierIdx, setPkgTierIdx] = useState<number | null>(null);
 
   // Inventory: Category List Modal
   const [invCatModalOpen, setInvCatModalOpen] = useState(false);
@@ -78,6 +105,8 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
   // Inventory: Stock In Modal
   const [stockInItem, setStockInItem] = useState<InventoryItem | null>(null);
   const [addQty, setAddQty] = useState('1');
+  const [stockInCost, setStockInCost] = useState('');
+  const [stockInBatch, setStockInBatch] = useState('');
   const [stockInExpiry, setStockInExpiry] = useState('');
   const [stockInNotes, setStockInNotes] = useState('');
 
@@ -93,9 +122,13 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
 
   // Inventory: Seasonal Discount Modal
   const [seasonalItem, setSeasonalItem] = useState<InventoryItem | null>(null);
-  const [seasPct, setSeasPct] = useState('10');
+  const [seasScheme, setSeasScheme] = useState<'percent' | 'fixed_usd' | 'promo_price'>('percent');
+  const [seasTitle, setSeasTitle] = useState('');
+  const [seasVal, setSeasVal] = useState('10');
+  const [seasHasDates, setSeasHasDates] = useState(false);
   const [seasStart, setSeasStart] = useState('');
   const [seasEnd, setSeasEnd] = useState('');
+  const [seasApplyCategory, setSeasApplyCategory] = useState(false);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -154,37 +187,222 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
     setEditingService(null);
     setSrvName('');
     setSrvCat('other');
-    setSrvPrice('');
+    setSrvTiers([{ sessions: 1, priceUsd: 0 }]);
     setSrvDesc('');
+    setBundledServices([]);
+    setBundledInventory([]);
+    setPickBundleSrvId('');
+    setPickBundleSrvSess('1');
+    setPickBundleInvId('');
+    setPickBundleInvQty('1');
     setSrvModalOpen(true);
+  };
+
+  const openSeasonalDiscountModal = (item: InventoryItem) => {
+    const existing = getNormalizedInventoryDiscount(item);
+    setSeasonalItem(item);
+    setSeasApplyCategory(false);
+    if (existing) {
+      setSeasScheme(
+        existing.scheme === 'fixed_usd' || existing.scheme === 'promo_price'
+          ? existing.scheme
+          : 'percent'
+      );
+      setSeasTitle(existing.title ?? '');
+      setSeasVal(String(existing.value ?? 10));
+      setSeasHasDates(Boolean(existing.hasDateRange));
+      setSeasStart(existing.startDate ?? getTodayIso());
+      setSeasEnd(existing.endDate ?? addDays(getTodayIso(), 30));
+    } else {
+      setSeasScheme('percent');
+      setSeasTitle('');
+      setSeasVal('10');
+      setSeasHasDates(false);
+      setSeasStart(getTodayIso());
+      setSeasEnd(addDays(getTodayIso(), 30));
+    }
+  };
+
+  const draftSeasDiscountObject = useMemo((): ServiceDiscount => {
+    return {
+      active: true,
+      scheme: seasScheme,
+      title: seasTitle.trim() || undefined,
+      value: Math.max(0, Number(seasVal) || 0),
+      hasDateRange: seasHasDates,
+      startDate: seasHasDates ? seasStart || undefined : undefined,
+      endDate: seasHasDates ? seasEnd || undefined : undefined,
+    };
+  }, [seasScheme, seasTitle, seasVal, seasHasDates, seasStart, seasEnd]);
+
+  const handleSaveSeasonalDiscount = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!seasonalItem) return;
+    if ((Number(seasVal) || 0) <= 0) {
+      await handleClearSeasonalDiscount();
+      return;
+    }
+    if (seasApplyCategory && seasonalItem.category) {
+      const count = await services.inventory.applyDiscountToInventoryCategory(
+        seasonalItem.category,
+        draftSeasDiscountObject
+      );
+      setSeasonalItem(null);
+      await loadData();
+      showToast(`Discount applied to ${count} items in "${seasonalItem.category}"`);
+      return;
+    }
+    await services.inventory.setInventoryDiscount(seasonalItem.id, draftSeasDiscountObject);
+    setSeasonalItem(null);
+    await loadData();
+    showToast(`Discount saved for ${seasonalItem.name}`);
+  };
+
+  const handleClearSeasonalDiscount = async () => {
+    if (!seasonalItem) return;
+    if (seasApplyCategory && seasonalItem.category) {
+      const count = await services.inventory.applyDiscountToInventoryCategory(
+        seasonalItem.category,
+        undefined
+      );
+      setSeasonalItem(null);
+      await loadData();
+      showToast(`Cleared discounts across ${count} items in "${seasonalItem.category}"`);
+      return;
+    }
+    await services.inventory.setInventoryDiscount(seasonalItem.id, undefined);
+    setSeasonalItem(null);
+    await loadData();
+    showToast(`Discount removed from ${seasonalItem.name}`);
+  };
+
+  const openTierPackage = (idx: number) => {
+    const tier = srvTiers[idx];
+    if (!tier) return;
+    setBundledServices((tier.bundledServices ?? []).map((b) => ({ ...b })));
+    setBundledInventory((tier.bundledInventory ?? []).map((b) => ({ ...b })));
+    setPickBundleSrvId('');
+    setPickBundleSrvSess('1');
+    setPickBundleInvId('');
+    setPickBundleInvQty('1');
+    setPkgTierIdx(idx);
+  };
+
+  const saveTierPackage = () => {
+    if (pkgTierIdx === null) return;
+    const finalServices =
+      pickBundleSrvId && !bundledServices.some((b) => b.serviceId === pickBundleSrvId)
+        ? [
+            ...bundledServices,
+            { serviceId: pickBundleSrvId, sessions: Math.max(1, Math.round(Number(pickBundleSrvSess) || 1)) },
+          ]
+        : bundledServices;
+    const finalInventory =
+      pickBundleInvId && !bundledInventory.some((b) => b.inventoryId === pickBundleInvId)
+        ? [
+            ...bundledInventory,
+            { inventoryId: pickBundleInvId, qty: Math.max(1, Math.round(Number(pickBundleInvQty) || 1)) },
+          ]
+        : bundledInventory;
+    const idx = pkgTierIdx;
+    setSrvTiers((prev) =>
+      prev.map((x, i) =>
+        i === idx
+          ? {
+              ...x,
+              bundledServices: finalServices.length > 0 ? finalServices : undefined,
+              bundledInventory: finalInventory.length > 0 ? finalInventory : undefined,
+            }
+          : x
+      )
+    );
+    setPkgTierIdx(null);
   };
 
   const openEditService = (srv: ServiceItem) => {
     setEditingService(srv);
     setSrvName(srv.name);
     setSrvCat(srv.category);
-    setSrvPrice(String(srv.priceUsd));
+    const legacyServices: BundledServiceEntry[] =
+      srv.bundledServices && srv.bundledServices.length > 0
+        ? srv.bundledServices
+        : (srv.bundledServiceIds ?? []).map((id) => ({ serviceId: id, sessions: 1 }));
+    const legacyInventory: BundledInventoryEntry[] =
+      srv.bundledInventory && srv.bundledInventory.length > 0
+        ? srv.bundledInventory
+        : (srv.bundledInventoryIds ?? []).map((id) => ({ inventoryId: id, qty: 1 }));
+    const baseTiers: ServiceSessionTier[] =
+      srv.sessionTiers && srv.sessionTiers.length > 0
+        ? srv.sessionTiers.map((t) => ({ ...t }))
+        : [{ sessions: 1, priceUsd: srv.priceUsd }];
+    // Migrate old service-level package contents into each session option once
+    setSrvTiers(
+      baseTiers.map((tier) => {
+        if (tier.bundledServices?.length || tier.bundledInventory?.length) return tier;
+        if (legacyServices.length === 0 && legacyInventory.length === 0) return tier;
+        const sess = Math.max(1, Math.round(Number(tier.sessions) || 1));
+        return {
+          ...tier,
+          bundledServices: legacyServices.length > 0 ? legacyServices.map((b) => ({ ...b })) : undefined,
+          bundledInventory:
+            legacyInventory.length > 0
+              ? legacyInventory.map((b) => ({
+                  inventoryId: b.inventoryId,
+                  qty: b.qtyBySessions?.[sess] ?? b.qty * sess,
+                }))
+              : undefined,
+        };
+      })
+    );
     setSrvDesc(srv.description ?? '');
+    setBundledServices([]);
+    setBundledInventory([]);
+    setPickBundleSrvId('');
+    setPickBundleSrvSess('1');
+    setPickBundleInvId('');
+    setPickBundleInvQty('1');
     setSrvModalOpen(true);
   };
 
   const handleSaveService = async (e: FormEvent) => {
     e.preventDefault();
     if (!srvName.trim()) return;
+    const finalBundledServices: BundledServiceEntry[] = [];
+    const finalBundledInventory: BundledInventoryEntry[] = [];
+
+    const cleanedTiers = srvTiers
+      .map((t) => ({
+        ...t,
+        sessions: Math.max(1, Math.round(Number(t.sessions) || 1)),
+        priceUsd: Math.max(0, Number(t.priceUsd) || 0),
+      }))
+      .sort((a, b) => a.sessions - b.sessions);
+    const basePrice = cleanedTiers[0]?.priceUsd ?? 0;
+
     if (editingService) {
       await services.inventory.updateServiceItem(editingService.id, {
         name: srvName.trim(),
         category: srvCat,
-        priceUsd: Math.max(0, Number(srvPrice) || 0),
+        priceUsd: basePrice,
+        sessionTiers: cleanedTiers,
         description: srvDesc.trim() || undefined,
+        bundledServices: finalBundledServices,
+        bundledInventory: finalBundledInventory,
+        bundledServiceIds: finalBundledServices.map((b) => b.serviceId),
+        bundledInventoryIds: finalBundledInventory.map((b) => b.inventoryId),
       });
       showToast('Service updated');
     } else {
       await services.inventory.addServiceItem({
         name: srvName.trim(),
         category: srvCat,
-        priceUsd: Math.max(0, Number(srvPrice) || 0),
+        priceUsd: basePrice,
+        sessionTiers: cleanedTiers,
         description: srvDesc.trim() || undefined,
+        bundledServices: finalBundledServices,
+        bundledInventory: finalBundledInventory,
+        bundledServiceIds: finalBundledServices.map((b) => b.serviceId),
+        bundledInventoryIds: finalBundledInventory.map((b) => b.inventoryId),
         active: true,
       });
       showToast('Service added');
@@ -193,34 +411,129 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
     await loadData();
   };
 
-  const openPkgModal = (service: ServiceItem, includeDiscount: boolean) => {
-    setPkgTarget({ service, includeDiscount });
-    setDiscTitle(service.discountTitle ?? '');
-    setDiscStart(service.discountStart ?? '');
-    setDiscEnd(service.discountEnd ?? '');
-    setDiscPct(String(service.discountPercent ?? 0));
-    setBundledSrvIds(service.bundledServiceIds ?? []);
-    setBundledInvIds(service.bundledInventoryIds ?? []);
+  const addDays = (iso: string, days: number): string => {
+    const [y, m, d] = iso.split('-').map(Number);
+    const dt = new Date(y, m - 1, d + days);
+    return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(
+      dt.getDate()
+    ).padStart(2, '0')}`;
   };
 
-  const handleSavePkg = async (e: FormEvent) => {
+  const openDiscountModal = (service: ServiceItem) => {
+    const existing = getNormalizedDiscount(service);
+    setDiscTarget(service);
+    setDiscApplyCategory(false);
+    if (existing) {
+      setDiscScheme(existing.scheme);
+      setDiscTitle(existing.title ?? '');
+      setDiscVal(String(existing.value ?? 10));
+      setDiscBuySess(String(existing.buySessions ?? 3));
+      setDiscBonusSess(String(existing.bonusSessions ?? 1));
+      setDiscSessionsScope(existing.applicableSessions ?? []);
+      setDiscHasDates(Boolean(existing.hasDateRange));
+      setDiscStart(existing.startDate ?? getTodayIso());
+      setDiscEnd(existing.endDate ?? addDays(getTodayIso(), 30));
+    } else {
+      setDiscScheme('percent');
+      setDiscTitle('');
+      setDiscVal('10');
+      setDiscBuySess(
+        service.sessionTiers && service.sessionTiers.length > 1
+          ? String(service.sessionTiers[1]?.sessions ?? 3)
+          : '1'
+      );
+      setDiscBonusSess('1');
+      setDiscSessionsScope([]);
+      setDiscHasDates(false);
+      setDiscStart(getTodayIso());
+      setDiscEnd(addDays(getTodayIso(), 30));
+    }
+  };
+
+  const draftDiscountObject = useMemo((): ServiceDiscount => {
+    return {
+      active: true,
+      scheme: discScheme,
+      title: discTitle.trim() || undefined,
+      value: Math.max(0, Number(discVal) || 0),
+      buySessions: discScheme === 'bonus_sessions' ? Math.max(1, Number(discBuySess) || 1) : undefined,
+      bonusSessions:
+        discScheme === 'bonus_sessions' ? Math.max(1, Number(discBonusSess) || 1) : undefined,
+      applicableSessions: discSessionsScope.length > 0 ? [...discSessionsScope] : undefined,
+      hasDateRange: discHasDates,
+      startDate: discHasDates ? discStart || undefined : undefined,
+      endDate: discHasDates ? discEnd || undefined : undefined,
+    };
+  }, [
+    discScheme,
+    discTitle,
+    discVal,
+    discBuySess,
+    discBonusSess,
+    discSessionsScope,
+    discHasDates,
+    discStart,
+    discEnd,
+  ]);
+
+  const handleSaveDiscount = async (e: FormEvent) => {
     e.preventDefault();
-    if (!pkgTarget) return;
-    await services.inventory.updateServiceItem(pkgTarget.service.id, {
-      ...(pkgTarget.includeDiscount
-        ? {
-            discountTitle: discTitle.trim() || undefined,
-            discountStart: discStart || undefined,
-            discountEnd: discEnd || undefined,
-            discountPercent: Number(discPct) || 0,
-          }
-        : {}),
-      bundledServiceIds: bundledSrvIds,
-      bundledInventoryIds: bundledInvIds,
+    if (!discTarget) return;
+    if (discScheme !== 'bonus_sessions' && (Number(discVal) || 0) <= 0) {
+      await handleClearDiscount();
+      return;
+    }
+
+    if (discApplyCategory) {
+      const updatedCount = await services.inventory.applyDiscountToCategory(
+        discTarget.category,
+        draftDiscountObject
+      );
+      setDiscTarget(null);
+      await loadData();
+      showToast(`Discount applied to ${updatedCount} services in "${discTarget.category}"`);
+      return;
+    }
+
+    await services.inventory.updateServiceItem(discTarget.id, {
+      discount: draftDiscountObject,
+      discountTitle: draftDiscountObject.title,
+      discountPercent:
+        draftDiscountObject.scheme === 'percent' ? draftDiscountObject.value : 0,
+      discountStart: draftDiscountObject.hasDateRange
+        ? draftDiscountObject.startDate
+        : undefined,
+      discountEnd: draftDiscountObject.hasDateRange
+        ? draftDiscountObject.endDate
+        : undefined,
     });
-    setPkgTarget(null);
+    setDiscTarget(null);
     await loadData();
-    showToast(pkgTarget.includeDiscount ? 'Discount & package saved' : 'Package saved');
+    showToast(`Discount saved for ${discTarget.name}`);
+  };
+
+  const handleClearDiscount = async () => {
+    if (!discTarget) return;
+    if (discApplyCategory) {
+      const count = await services.inventory.applyDiscountToCategory(
+        discTarget.category,
+        undefined
+      );
+      setDiscTarget(null);
+      await loadData();
+      showToast(`Cleared discounts across ${count} services in "${discTarget.category}"`);
+      return;
+    }
+    await services.inventory.updateServiceItem(discTarget.id, {
+      discount: undefined,
+      discountTitle: undefined,
+      discountPercent: 0,
+      discountStart: undefined,
+      discountEnd: undefined,
+    });
+    setDiscTarget(null);
+    await loadData();
+    showToast(`Discount removed from ${discTarget.name}`);
   };
 
   const openAddItem = () => {
@@ -281,13 +594,18 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
     e.preventDefault();
     if (!stockInItem) return;
     const qty = Math.max(1, Number(addQty) || 1);
+    const parsedCost = stockInCost.trim() !== '' ? Math.max(0, Number(stockInCost) || 0) : undefined;
     await services.inventory.stockIn(
       stockInItem.id,
       qty,
       stockInExpiry || undefined,
-      stockInNotes.trim() || undefined
+      stockInNotes.trim() || undefined,
+      parsedCost,
+      stockInBatch.trim() || undefined
     );
     setStockInItem(null);
+    setStockInCost('');
+    setStockInBatch('');
     await loadData();
     showToast(`Added ${qty} to ${stockInItem.name}`);
   };
@@ -320,7 +638,7 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
                   value={catFilter}
                   onChange={(e) => setCatFilter(e.target.value)}
                 >
-                  <option value="">All Categories</option>
+                  <option value="">{t('All Categories')}</option>
                   {serviceCats.map((c) => (
                     <option key={c} value={c}>
                       {c}
@@ -331,7 +649,7 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
                   <Search size={14} />
                   <input
                     className="search-input"
-                    placeholder="Search services..."
+                    placeholder={t('Search services...')}
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                   />
@@ -343,19 +661,77 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
                   type="button"
                   className="btn"
                   onClick={() => {
-                    exportCsv('Clinic_Services.csv', [
-                      ['Name', 'Category', 'Price USD', 'Description'],
-                      ...catalog.map((s) => [s.name, s.category, String(s.priceUsd), s.description ?? '']),
-                    ]);
-                    showToast('Services exported successfully');
+                    const sortedCatalog = [...catalog].sort((a, b) =>
+                      a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
+                    );
+
+                    const sessionNums = Array.from(
+                      new Set(
+                        sortedCatalog.flatMap((s) =>
+                          s.sessionTiers && s.sessionTiers.length > 0
+                            ? s.sessionTiers.map((t) => t.sessions)
+                            : [1]
+                        )
+                      )
+                    ).sort((a, b) => a - b);
+
+                    const headers = [
+                      'Name',
+                      'Category',
+                      ...sessionNums.map((n) =>
+                        n === 1 ? '1 Session (USD)' : `${n} Sessions (USD)`
+                      ),
+                      'Description',
+                    ];
+
+                    const rows = sortedCatalog.map((s) => {
+                      const tierMap = new Map<number, number>();
+                      if (s.sessionTiers && s.sessionTiers.length > 0) {
+                        s.sessionTiers.forEach((t) => tierMap.set(t.sessions, t.priceUsd));
+                      } else {
+                        tierMap.set(1, s.priceUsd);
+                      }
+                      return [
+                        s.name,
+                        s.category,
+                        ...sessionNums.map((n) =>
+                          tierMap.has(n) ? tierMap.get(n)! : ''
+                        ),
+                        s.description ?? '',
+                      ];
+                    });
+
+                    const aoa = [headers, ...rows];
+                    const ws = XLSX.utils.aoa_to_sheet(aoa);
+                    for (let rIdx = 1; rIdx < aoa.length; rIdx += 1) {
+                      for (let cIdx = 2; cIdx < 2 + sessionNums.length; cIdx += 1) {
+                        const addr = XLSX.utils.encode_cell({ r: rIdx, c: cIdx });
+                        const cell = ws[addr];
+                        if (cell && cell.t === 'n') {
+                          cell.z = '$#,##0.00';
+                        }
+                      }
+                    }
+                    ws['!cols'] = headers.map((h, colIdx) => {
+                      const maxLen = aoa.reduce((max, row) => {
+                        const cell = row[colIdx];
+                        const len = cell === undefined || cell === null ? 0 : String(cell).length;
+                        return Math.max(max, len);
+                      }, h.length);
+                      return { wch: Math.min(60, maxLen + 4) };
+                    });
+                    const wb = XLSX.utils.book_new();
+                    XLSX.utils.book_append_sheet(wb, ws, 'Services');
+                    XLSX.writeFile(wb, 'Clinic_Services.xlsx');
+                    showToast('Services exported to Clinic_Services.xlsx');
                   }}
                 >
                   <Download size={14} />
-                  Export
+                  {t('Export')}
                 </button>
                 <label className="btn" style={{ cursor: 'pointer' }}>
                   <Upload size={14} />
-                  Import
+                  {t('Import')}
                   <input
                     type="file"
                     accept=".csv,.xlsx,.xls"
@@ -364,17 +740,58 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
                       const file = e.target.files?.[0];
                       if (!file) return;
                       const rows = await parseSpreadsheetFile(file);
+                      const knownCats = [...serviceCats];
                       let imported = 0;
                       for (const r of rows) {
                         const name = pickField(r, ['Name', 'Service Name', 'name', 'service_name']);
                         if (!name) continue;
-                        const category = pickField(r, ['Category', 'category']) || 'other';
-                        const price = Number(pickField(r, ['Price USD', 'Price', 'Base Price', 'price'])) || 0;
+                        const rawCat = pickField(r, ['Category', 'category']).trim();
+                        let category = 'other';
+                        if (rawCat) {
+                          const matched = knownCats.find(
+                            (c) => c.toLowerCase() === rawCat.toLowerCase()
+                          );
+                          if (matched) {
+                            category = matched;
+                          } else {
+                            await services.inventory.addServiceCategory(rawCat);
+                            knownCats.push(rawCat);
+                            category = rawCat;
+                          }
+                        }
+
+                        const parsedTiers: ServiceSessionTier[] = [];
+                        for (const [colKey, colVal] of Object.entries(r)) {
+                          const m = colKey.trim().match(/^(\d+)\s*session/i);
+                          if (!m) continue;
+                          const rawNum = String(colVal ?? '').trim();
+                          if (rawNum === '') continue;
+                          const priceVal = Number(rawNum.replace(/[$,]/g, ''));
+                          if (!Number.isNaN(priceVal) && priceVal >= 0) {
+                            parsedTiers.push({
+                              sessions: Number(m[1]),
+                              priceUsd: priceVal,
+                            });
+                          }
+                        }
+                        parsedTiers.sort((a, b) => a.sessions - b.sessions);
+
+                        const fallbackPrice =
+                          Number(
+                            pickField(r, ['Price USD', 'Price', 'Base Price', 'price']).replace(
+                              /[$,]/g,
+                              ''
+                            )
+                          ) || 0;
+                        const basePrice =
+                          parsedTiers.length > 0 ? parsedTiers[0].priceUsd : fallbackPrice;
                         const description = pickField(r, ['Description', 'description']) || undefined;
+
                         await services.inventory.addServiceItem({
                           name,
                           category,
-                          priceUsd: price,
+                          priceUsd: basePrice,
+                          sessionTiers: parsedTiers.length > 0 ? parsedTiers : undefined,
                           description,
                           active: true,
                         });
@@ -388,7 +805,7 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
                 </label>
                 <button type="button" className="btn btn-blue" onClick={openAddService}>
                   <Plus size={14} />
-                  Add Service
+                  {t('Add Service')}
                 </button>
               </div>
             </div>
@@ -400,12 +817,11 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
             <table className="table">
               <thead>
                 <tr>
-                  <th>Name</th>
-                  <th>Category</th>
-                  <th>Price</th>
-                  <th>Discount</th>
-                  <th>Package</th>
-                  <th style={{ textAlign: 'right' }}>Actions</th>
+                  <th>{t('Name')}</th>
+                  <th>{t('Category')}</th>
+                  <th>{t('Price')}</th>
+                  <th>{t('Discount')}</th>
+                  <th style={{ textAlign: 'right' }}>{t('Actions')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -418,6 +834,41 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
                           {s.description}
                         </div>
                       )}
+                      {(() => {
+                        const tiersWithPkg = (s.sessionTiers ?? []).filter(
+                          (tr) => (tr.bundledServices?.length ?? 0) > 0 || (tr.bundledInventory?.length ?? 0) > 0
+                        );
+                        if (tiersWithPkg.length === 0) return null;
+                        return (
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: 3, marginTop: 4 }}>
+                            {tiersWithPkg.map((tr) => (
+                              <div key={tr.sessions} style={{ display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center' }}>
+                                <span className="mono" style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--text-muted)' }}>
+                                  {tr.sessions} {t('Sess')}:
+                                </span>
+                                {(tr.bundledServices ?? []).map((b) => {
+                                  const ref = catalog.find((c) => c.id === b.serviceId);
+                                  if (!ref) return null;
+                                  return (
+                                    <span key={b.serviceId} className="badge badge-info" style={{ fontSize: 10.5 }}>
+                                      {ref.name} ({b.sessions} sess)
+                                    </span>
+                                  );
+                                })}
+                                {(tr.bundledInventory ?? []).map((b) => {
+                                  const inv = inventory.find((it) => it.id === b.inventoryId);
+                                  if (!inv) return null;
+                                  return (
+                                    <span key={b.inventoryId} className="badge badge-purple" style={{ fontSize: 10.5 }}>
+                                      {inv.name} ×{b.qty}
+                                    </span>
+                                  );
+                                })}
+                              </div>
+                            ))}
+                          </div>
+                        );
+                      })()}
                     </td>
                     <td>
                       <span className="badge badge-neutral" style={{ textTransform: 'capitalize' }}>
@@ -425,28 +876,138 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
                       </span>
                     </td>
                     <td className="mono" style={{ fontWeight: 700, color: 'var(--action-blue)' }}>
-                      {formatUsd(s.priceUsd)}
+                      {(() => {
+                        const activeDisc = getNormalizedDiscount(s);
+                        if (s.sessionTiers && s.sessionTiers.length > 1) {
+                          return (
+                            <select
+                              className="select mono"
+                              style={{
+                                height: 'auto',
+                                padding: '6px 10px',
+                                lineHeight: 1.4,
+                                fontSize: 13,
+                                minWidth: 215,
+                                fontWeight: 700,
+                                color: 'var(--action-blue)',
+                              }}
+                              defaultValue={String(s.sessionTiers[0].sessions)}
+                            >
+                              {s.sessionTiers.map((tier) => {
+                                const calc = computeDiscountForPrice(
+                                  activeDisc,
+                                  tier.priceUsd,
+                                  tier.sessions
+                                );
+                                const label =
+                                  calc.isActive && calc.savedUsd > 0
+                                    ? `${tier.sessions} ${
+                                        tier.sessions === 1 ? 'Session' : 'Sessions'
+                                      } — ${formatUsd(calc.finalPriceUsd)} (was ${formatUsd(
+                                        tier.priceUsd
+                                      )})`
+                                    : calc.isActive && calc.bonusSessions > 0
+                                    ? `${tier.sessions} + ${calc.bonusSessions} Free — ${formatUsd(
+                                        tier.priceUsd
+                                      )}`
+                                    : `${tier.sessions} ${
+                                        tier.sessions === 1 ? 'Session' : 'Sessions'
+                                      } — ${formatUsd(tier.priceUsd)}`;
+                                return (
+                                  <option key={tier.sessions} value={tier.sessions}>
+                                    {label}
+                                  </option>
+                                );
+                              })}
+                            </select>
+                          );
+                        }
+                        const singleCalc = computeDiscountForPrice(activeDisc, s.priceUsd, 1);
+                        if (singleCalc.isActive && singleCalc.savedUsd > 0) {
+                          return (
+                            <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
+                              <span style={{ color: '#059669', fontWeight: 800 }}>
+                                {formatUsd(singleCalc.finalPriceUsd)}
+                              </span>
+                              <span
+                                style={{
+                                  textDecoration: 'line-through',
+                                  color: 'var(--text-muted)',
+                                  fontSize: 12,
+                                  fontWeight: 500,
+                                }}
+                              >
+                                {formatUsd(s.priceUsd)}
+                              </span>
+                            </div>
+                          );
+                        }
+                        return formatUsd(s.priceUsd);
+                      })()}
                     </td>
                     <td>
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-blue-outline"
-                        onClick={() => openPkgModal(s, true)}
-                      >
-                        <Gift size={13} />
-                        Discount
-                        {s.discountPercent ? ` (-${s.discountPercent}%)` : ''}
-                      </button>
-                    </td>
-                    <td>
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-blue-outline"
-                        onClick={() => openPkgModal(s, false)}
-                      >
-                        <Package size={13} />
-                        Package
-                      </button>
+                      {(() => {
+                        const badge = formatDiscountBadgeSummary(s);
+                        if (badge.status === 'active') {
+                          return (
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              style={{
+                                background: 'rgba(16, 185, 129, 0.12)',
+                                borderColor: 'rgba(16, 185, 129, 0.4)',
+                                color: '#047857',
+                                fontWeight: 700,
+                              }}
+                              onClick={() => openDiscountModal(s)}
+                            >
+                              <Gift size={13} />
+                              {badge.summary}
+                            </button>
+                          );
+                        }
+                        if (badge.status === 'scheduled') {
+                          return (
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              style={{
+                                background: 'rgba(245, 158, 11, 0.12)',
+                                borderColor: 'rgba(245, 158, 11, 0.4)',
+                                color: '#b45309',
+                                fontWeight: 600,
+                              }}
+                              onClick={() => openDiscountModal(s)}
+                            >
+                              <Gift size={13} />
+                              {t('Scheduled')}: {badge.summary}
+                            </button>
+                          );
+                        }
+                        if (badge.status === 'expired') {
+                          return (
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              style={{ color: 'var(--text-muted)' }}
+                              onClick={() => openDiscountModal(s)}
+                            >
+                              <Gift size={13} />
+                              {t('Expired')} · {badge.summary}
+                            </button>
+                          );
+                        }
+                        return (
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-blue-outline"
+                            onClick={() => openDiscountModal(s)}
+                          >
+                            <Gift size={13} />
+                            {t('Discount')}
+                          </button>
+                        );
+                      })()}
                     </td>
                     <td style={{ textAlign: 'right' }}>
                       <div style={{ display: 'inline-flex', gap: 4 }}>
@@ -484,7 +1045,7 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
           open={srvModalOpen}
           onClose={() => setSrvModalOpen(false)}
           title={editingService ? 'Edit Service' : 'Add New Service'}
-          size="sm"
+          size="lg"
           footer={
             <>
               <button type="button" className="btn" onClick={() => setSrvModalOpen(false)}>
@@ -531,15 +1092,100 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
               </div>
             </div>
             <div className="form-group">
-              <label>Base Price ($)</label>
-              <input
-                type="number"
-                step="0.01"
-                className="input mono"
-                placeholder="0.00"
-                value={srvPrice}
-                onChange={(e) => setSrvPrice(e.target.value)}
-              />
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <label>Sessions &amp; Prices ($)</label>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-blue-outline"
+                  onClick={() => {
+                    const last = srvTiers[srvTiers.length - 1]?.sessions ?? 0;
+                    const nextSess = last === 1 ? 3 : last === 3 ? 5 : last + 1;
+                    setSrvTiers((prev) => [...prev, { sessions: nextSess, priceUsd: 0 }]);
+                  }}
+                >
+                  <Plus size={12} />
+                  Add Session
+                </button>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {srvTiers.map((tier, idx) => {
+                  const pkgCount =
+                    (tier.bundledServices?.length ?? 0) + (tier.bundledInventory?.length ?? 0);
+                  return (
+                    <div
+                      key={idx}
+                      style={{
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        gap: 8,
+                        alignItems: 'center',
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                        <input
+                          type="number"
+                          min="1"
+                          max="50"
+                          className="input mono"
+                          style={{ width: 58, padding: '0 6px', textAlign: 'center' }}
+                          value={tier.sessions}
+                          onChange={(e) =>
+                            setSrvTiers((prev) =>
+                              prev.map((x, i) =>
+                                i === idx ? { ...x, sessions: Number(e.target.value) || 1 } : x
+                              )
+                            )
+                          }
+                        />
+                        <span style={{ fontSize: 12, color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
+                          {tier.sessions === 1 ? 'session' : 'sessions'}
+                        </span>
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                        <span className="mono" style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-muted)' }}>
+                          $
+                        </span>
+                        <input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          className="input mono"
+                          style={{ width: 92, padding: '0 8px' }}
+                          placeholder="0.00"
+                          value={tier.priceUsd || ''}
+                          onChange={(e) =>
+                            setSrvTiers((prev) =>
+                              prev.map((x, i) =>
+                                i === idx ? { ...x, priceUsd: Number(e.target.value) || 0 } : x
+                              )
+                            )
+                          }
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        className={`btn btn-sm ${pkgCount > 0 ? 'btn-blue-outline' : ''}`}
+                        onClick={() => openTierPackage(idx)}
+                        title={t('Package Contents (Bundled Services & Inventory)')}
+                      >
+                        <Package size={12} />
+                        {t('Package Contents')}
+                        {pkgCount > 0 ? ` (${pkgCount})` : ''}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-icon btn-sm"
+                        disabled={srvTiers.length <= 1}
+                        onClick={() =>
+                          setSrvTiers((prev) => prev.filter((_, i) => i !== idx))
+                        }
+                      >
+                        <Trash2 size={12} />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
             <div className="form-group">
               <label>Description (Optional)</label>
@@ -551,7 +1197,370 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
                 onChange={(e) => setSrvDesc(e.target.value)}
               />
             </div>
+
           </form>
+        </Modal>
+
+        {/* Per-Session Package Contents Modal */}
+        <Modal
+          open={pkgTierIdx !== null}
+          onClose={() => setPkgTierIdx(null)}
+          title={`${t('Package Contents (Bundled Services & Inventory)')} \u2014 ${pkgTierIdx !== null ? Number(srvTiers[pkgTierIdx]?.sessions) || 1 : 1} ${t('Sess')}`}
+          subtitle={srvName}
+          size="lg"
+          footer={
+            <>
+              <button type="button" className="btn" onClick={() => setPkgTierIdx(null)}>
+                Cancel
+              </button>
+              <button type="button" className="btn btn-blue" onClick={saveTierPackage}>
+                {t('Save Package')}
+              </button>
+            </>
+          }
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div
+              className="card"
+              style={{
+                padding: 14,
+                background: 'var(--bg-surface-subtle)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 12,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13.5, fontWeight: 700 }}>
+                  <Package size={15} />
+                  {t('Package Contents (Bundled Services & Inventory)')}
+                </div>
+                <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                  {t('Auto-deducts stock & tracks included sessions when charged')}
+                </span>
+              </div>
+
+              <div className="form-grid-2">
+                {/* Bundled Services Picker */}
+                <div
+                  style={{
+                    padding: 10,
+                    borderRadius: 10,
+                    border: '1px solid var(--border-color)',
+                    background: 'var(--bg-surface)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 8,
+                  }}
+                >
+                  <label style={{ fontSize: 12, fontWeight: 700 }}>
+                    {t('Included Services (e.g. YF PN+ 1x, PICO 3x)')}
+                  </label>
+                  <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                    <select
+                      className="select"
+                      style={{ flex: 1, minWidth: 0 }}
+                      value={pickBundleSrvId}
+                      onChange={(e) => {
+                        const id = e.target.value;
+                        setPickBundleSrvId(id);
+                        const found = catalog.find((c) => c.id === id);
+                        if (found?.sessionTiers?.length) {
+                          setPickBundleSrvSess(String(found.sessionTiers[0].sessions));
+                        } else {
+                          setPickBundleSrvSess('1');
+                        }
+                      }}
+                    >
+                      <option value="">{t('-- Select Service --')}</option>
+                      {catalog
+                        .filter(
+                          (c) =>
+                            c.id !== editingService?.id &&
+                            !bundledServices.some((b) => b.serviceId === c.id)
+                        )
+                        .map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name}
+                          </option>
+                        ))}
+                    </select>
+                    {(() => {
+                      const selectedSub = catalog.find((c) => c.id === pickBundleSrvId);
+                      const subTiers = selectedSub?.sessionTiers ?? [];
+                      const isPreset = subTiers.some(
+                        (tr) => String(tr.sessions) === pickBundleSrvSess
+                      );
+                      if (subTiers.length > 1) {
+                        return (
+                          <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+                            <select
+                              className="select mono"
+                              style={{ width: 92, padding: '0 6px' }}
+                              title="Sessions"
+                              value={isPreset ? pickBundleSrvSess : '__custom__'}
+                              onChange={(e) => {
+                                if (e.target.value === '__custom__') {
+                                  setPickBundleSrvSess('10');
+                                } else {
+                                  setPickBundleSrvSess(e.target.value);
+                                }
+                              }}
+                            >
+                              {subTiers.map((tr) => (
+                                <option key={tr.sessions} value={String(tr.sessions)}>
+                                  {tr.sessions} {t('Sess')}
+                                </option>
+                              ))}
+                              <option value="__custom__">{t('Custom')}</option>
+                            </select>
+                            {!isPreset && (
+                              <input
+                                type="number"
+                                min="1"
+                                max="100"
+                                className="input mono"
+                                style={{ width: 58, padding: '0 6px', textAlign: 'center' }}
+                                title="Custom sessions"
+                                value={pickBundleSrvSess}
+                                onChange={(e) => setPickBundleSrvSess(e.target.value)}
+                              />
+                            )}
+                          </div>
+                        );
+                      }
+                      return (
+                        <input
+                          type="number"
+                          min="1"
+                          max="100"
+                          className="input mono"
+                          style={{ width: 64, padding: '0 8px', textAlign: 'center' }}
+                          title="Sessions"
+                          value={pickBundleSrvSess}
+                          onChange={(e) => setPickBundleSrvSess(e.target.value)}
+                        />
+                      );
+                    })()}
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-blue"
+                      disabled={!pickBundleSrvId}
+                      onClick={() => {
+                        if (!pickBundleSrvId) return;
+                        const sess = Math.max(1, Math.round(Number(pickBundleSrvSess) || 1));
+                        setBundledServices((prev) => [
+                          ...prev,
+                          { serviceId: pickBundleSrvId, sessions: sess },
+                        ]);
+                        setPickBundleSrvId('');
+                        setPickBundleSrvSess('1');
+                      }}
+                    >
+                      <Plus size={13} />
+                      {t('Add')}
+                    </button>
+                  </div>
+
+                  {bundledServices.length === 0 ? (
+                    <div style={{ fontSize: 12, color: 'var(--text-muted)', padding: '4px 0' }}>
+                      {t('No services linked yet.')}
+                    </div>
+                  ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      {bundledServices.map((b) => {
+                        const srvObj = catalog.find((c) => c.id === b.serviceId);
+                        return (
+                          <div
+                            key={b.serviceId}
+                            style={{
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              alignItems: 'center',
+                              gap: 8,
+                              padding: '6px 8px',
+                              borderRadius: 8,
+                              background: 'var(--bg-surface-subtle)',
+                              border: '1px solid var(--border-color)',
+                              fontSize: 12.5,
+                            }}
+                          >
+                            <span style={{ fontWeight: 600 }}>
+                              {srvObj?.name ?? b.serviceId}
+                            </span>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                              <input
+                                type="number"
+                                min="1"
+                                max="50"
+                                className="input mono"
+                                style={{ width: 58, height: 28, padding: '0 6px', textAlign: 'center' }}
+                                value={b.sessions}
+                                onChange={(e) => {
+                                  const next = Math.max(1, Number(e.target.value) || 1);
+                                  setBundledServices((prev) =>
+                                    prev.map((x) =>
+                                      x.serviceId === b.serviceId ? { ...x, sessions: next } : x
+                                    )
+                                  );
+                                }}
+                              />
+                              <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                                {t('sessions')}
+                              </span>
+                              <button
+                                type="button"
+                                className="btn btn-icon btn-sm"
+                                onClick={() =>
+                                  setBundledServices((prev) =>
+                                    prev.filter((x) => x.serviceId !== b.serviceId)
+                                  )
+                                }
+                              >
+                                <Trash2 size={12} />
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* Bundled Inventory Products Picker */}
+                <div
+                  style={{
+                    padding: 10,
+                    borderRadius: 10,
+                    border: '1px solid var(--border-color)',
+                    background: 'var(--bg-surface)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 8,
+                  }}
+                >
+                  <label style={{ fontSize: 12, fontWeight: 700 }}>
+                    {t('Included Inventory Products (Auto-deducted)')}
+                  </label>
+                  <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                    <select
+                      className="select"
+                      style={{ flex: 1, minWidth: 0 }}
+                      value={pickBundleInvId}
+                      onChange={(e) => setPickBundleInvId(e.target.value)}
+                    >
+                      <option value="">{t('-- Select Product --')}</option>
+                      {inventory
+                        .filter((it) => !bundledInventory.some((b) => b.inventoryId === it.id))
+                        .map((it) => (
+                          <option key={it.id} value={it.id}>
+                            {it.name} (Stock: {it.stockQty})
+                          </option>
+                        ))}
+                    </select>
+                    <input
+                      type="number"
+                      min="1"
+                      max="100"
+                      className="input mono"
+                      style={{ width: 64, padding: '0 8px', textAlign: 'center' }}
+                      title="Qty to deduct"
+                      value={pickBundleInvQty}
+                      onChange={(e) => setPickBundleInvQty(e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-blue"
+                      disabled={!pickBundleInvId}
+                      onClick={() => {
+                        if (!pickBundleInvId) return;
+                        const qty = Math.max(1, Math.round(Number(pickBundleInvQty) || 1));
+                        setBundledInventory((prev) => [
+                          ...prev,
+                          { inventoryId: pickBundleInvId, qty },
+                        ]);
+                        setPickBundleInvId('');
+                        setPickBundleInvQty('1');
+                      }}
+                    >
+                      <Plus size={13} />
+                      {t('Add')}
+                    </button>
+                  </div>
+
+                  {bundledInventory.length === 0 ? (
+                    <div style={{ fontSize: 12, color: 'var(--text-muted)', padding: '4px 0' }}>
+                      {t('No inventory products linked yet.')}
+                    </div>
+                  ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      {bundledInventory.map((b) => {
+                        const invObj = inventory.find((it) => it.id === b.inventoryId);
+                        return (
+                          <div
+                            key={b.inventoryId}
+                            style={{
+                              display: 'flex',
+                              flexWrap: 'wrap',
+                              justifyContent: 'space-between',
+                              alignItems: 'center',
+                              gap: 8,
+                              padding: '6px 8px',
+                              borderRadius: 8,
+                              background: 'var(--bg-surface-subtle)',
+                              border: '1px solid var(--border-color)',
+                              fontSize: 12.5,
+                            }}
+                          >
+                            <div style={{ minWidth: 0 }}>
+                              <div style={{ fontWeight: 600 }}>
+                                {invObj?.name ?? b.inventoryId}
+                              </div>
+                              <div className="mono" style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                                Stock: {invObj?.stockQty ?? 0} {invObj?.unit ?? 'unit'}
+                              </div>
+                            </div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                              <input
+                                type="number"
+                                min="1"
+                                max="100"
+                                className="input mono"
+                                style={{ width: 58, height: 28, padding: '0 6px', textAlign: 'center' }}
+                                value={b.qty}
+                                onChange={(e) => {
+                                  const next = Math.max(1, Number(e.target.value) || 1);
+                                  setBundledInventory((prev) =>
+                                    prev.map((x) =>
+                                      x.inventoryId === b.inventoryId ? { ...x, qty: next } : x
+                                    )
+                                  );
+                                }}
+                              />
+                              <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                                {t('qty')}
+                              </span>
+                              <button
+                                type="button"
+                                className="btn btn-icon btn-sm"
+                                onClick={() =>
+                                  setBundledInventory((prev) =>
+                                    prev.filter((x) => x.inventoryId !== b.inventoryId)
+                                  )
+                                }
+                              >
+                                <Trash2 size={12} />
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
         </Modal>
 
         {/* Nested Add Category Modal */}
@@ -592,102 +1601,496 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
           </div>
         </Modal>
 
-        {/* Discount & Package / Package Modal */}
+        {/* Service Discount Modal */}
         <Modal
-          open={Boolean(pkgTarget)}
-          onClose={() => setPkgTarget(null)}
-          title={pkgTarget?.includeDiscount ? 'Discount & Package' : 'Package'}
-          subtitle={pkgTarget ? `Base service: ${pkgTarget.service.name}` : undefined}
+          open={Boolean(discTarget)}
+          onClose={() => setDiscTarget(null)}
+          title="Service Discount"
+          subtitle={discTarget ? `${discTarget.name} (${discTarget.category})` : undefined}
           size="md"
           footer={
             <>
-              <button type="button" className="btn" onClick={() => setPkgTarget(null)}>
-                Cancel
+              {discTarget && getNormalizedDiscount(discTarget) && (
+                <button
+                  type="button"
+                  className="btn btn-danger-outline"
+                  style={{ marginRight: 'auto' }}
+                  onClick={() => void handleClearDiscount()}
+                >
+                  <Trash2 size={14} />
+                  {t('Remove Discount')}
+                </button>
+              )}
+              <button type="button" className="btn" onClick={() => setDiscTarget(null)}>
+                {t('Cancel')}
               </button>
-              <button type="submit" form="pkg-form" className="btn btn-blue">
-                Save
+              <button type="submit" form="srv-discount-form" className="btn btn-blue">
+                {t('Save Discount')}
               </button>
             </>
           }
         >
-          <form id="pkg-form" style={{ display: 'flex', flexDirection: 'column', gap: 14 }} onSubmit={handleSavePkg}>
-            {pkgTarget?.includeDiscount && (
-              <div className="form-grid-2">
-                <div className="form-group">
-                  <label>Discount Title</label>
-                  <input
-                    className="input"
-                    placeholder="e.g. Holiday Promo"
-                    value={discTitle}
-                    onChange={(e) => setDiscTitle(e.target.value)}
-                  />
+          {discTarget && (
+            <form
+              id="srv-discount-form"
+              style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
+              onSubmit={handleSaveDiscount}
+            >
+              {/* 1. Discount Scheme Selector */}
+              <div className="form-group">
+                <label>{t('Discount Scheme')}</label>
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+                    gap: 8,
+                  }}
+                >
+                  {(
+                    [
+                      {
+                        id: 'percent',
+                        title: t('Percentage Off (%)'),
+                        desc: t('e.g. 10%, 20%, 30% off'),
+                      },
+                      {
+                        id: 'fixed_usd',
+                        title: t('Fixed Amount Off ($)'),
+                        desc: t('e.g. $20, $50, $100 off'),
+                      },
+                      {
+                        id: 'promo_price',
+                        title: t('Special Promo Price ($)'),
+                        desc: t('Set exact sale price'),
+                      },
+                      {
+                        id: 'bonus_sessions',
+                        title: t('Free Bonus Sessions'),
+                        desc: t('Buy X get +Y free sessions'),
+                      },
+                    ] as const
+                  ).map((opt) => {
+                    const active = discScheme === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          setDiscScheme(opt.id);
+                          if (opt.id === 'percent' && Number(discVal) > 100) {
+                            setDiscVal('15');
+                          } else if (opt.id === 'promo_price') {
+                            const base = discTarget.priceUsd;
+                            setDiscVal(String(Math.max(0, Math.round(base * 0.85))));
+                          }
+                        }}
+                        style={{
+                          textAlign: 'left',
+                          padding: '10px 12px',
+                          borderRadius: 10,
+                          cursor: 'pointer',
+                          border: active
+                            ? '1.5px solid var(--action-blue)'
+                            : '1px solid var(--border-color)',
+                          background: active
+                            ? 'rgba(37, 99, 235, 0.08)'
+                            : 'var(--bg-surface)',
+                          color: 'var(--text-primary)',
+                        }}
+                      >
+                        <div
+                          style={{
+                            fontWeight: 700,
+                            fontSize: 13,
+                            color: active ? 'var(--action-blue)' : 'var(--text-primary)',
+                          }}
+                        >
+                          {opt.title}
+                        </div>
+                        <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 2 }}>
+                          {opt.desc}
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
+              </div>
+
+              {/* 2. Scheme Value + Quick Presets */}
+              {discScheme === 'percent' && (
                 <div className="form-group">
-                  <label>Discount (%)</label>
+                  <label>{t('Discount Percentage (%)')}</label>
+                  <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                    <input
+                      type="number"
+                      min="1"
+                      max="100"
+                      step="0.5"
+                      className="input mono"
+                      style={{ width: 120, fontWeight: 700 }}
+                      value={discVal}
+                      onChange={(e) => setDiscVal(e.target.value)}
+                    />
+                    <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+                      {[5, 10, 15, 20, 25, 30, 50].map((p) => (
+                        <button
+                          key={p}
+                          type="button"
+                          className={`btn btn-sm mono ${
+                            Number(discVal) === p ? 'btn-blue' : ''
+                          }`}
+                          onClick={() => setDiscVal(String(p))}
+                        >
+                          {p}%
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {discScheme === 'fixed_usd' && (
+                <div className="form-group">
+                  <label>{t('Amount Off ($ USD)')}</label>
+                  <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                    <input
+                      type="number"
+                      min="1"
+                      step="0.01"
+                      className="input mono"
+                      style={{ width: 130, fontWeight: 700 }}
+                      value={discVal}
+                      onChange={(e) => setDiscVal(e.target.value)}
+                    />
+                    <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+                      {[10, 20, 30, 50, 100, 150].map((amt) => (
+                        <button
+                          key={amt}
+                          type="button"
+                          className={`btn btn-sm mono ${
+                            Number(discVal) === amt ? 'btn-blue' : ''
+                          }`}
+                          onClick={() => setDiscVal(String(amt))}
+                        >
+                          -${amt}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {discScheme === 'promo_price' && (
+                <div className="form-group">
+                  <label>
+                    {t('Special Promo Price ($ USD)')} ·{' '}
+                    <span className="mono" style={{ color: 'var(--text-muted)', fontWeight: 500 }}>
+                      Base {formatUsd(discTarget.priceUsd)}
+                    </span>
+                  </label>
                   <input
                     type="number"
                     min="0"
-                    max="100"
                     step="0.01"
                     className="input mono"
-                    value={discPct}
-                    onChange={(e) => setDiscPct(e.target.value)}
+                    style={{ maxWidth: 180, fontWeight: 700 }}
+                    value={discVal}
+                    onChange={(e) => setDiscVal(e.target.value)}
                   />
                 </div>
-                <div className="form-group">
-                  <label>Start Date</label>
-                  <DatePicker value={discStart} onChange={setDiscStart} placeholder="dd/mm/yyyy" />
-                </div>
-                <div className="form-group">
-                  <label>End Date</label>
-                  <DatePicker value={discEnd} onChange={setDiscEnd} placeholder="dd/mm/yyyy" />
-                </div>
-              </div>
-            )}
+              )}
 
-            <div className="form-grid-2">
-              <div className="card" style={{ padding: 12, maxHeight: 240, overflowY: 'auto' }}>
-                <strong style={{ fontSize: 12.5, display: 'block', marginBottom: 8 }}>
-                  Included Services
-                </strong>
-                {catalog
-                  .filter((c) => c.id !== pkgTarget?.service.id)
-                  .map((c) => (
-                    <label key={c.id} className="checkbox-row" style={{ marginBottom: 6, fontWeight: 500 }}>
-                      <input
-                        type="checkbox"
-                        checked={bundledSrvIds.includes(c.id)}
-                        onChange={(e) =>
-                          setBundledSrvIds((prev) =>
-                            e.target.checked ? [...prev, c.id] : prev.filter((id) => id !== c.id)
-                          )
-                        }
-                      />
-                      {c.name}
-                    </label>
-                  ))}
-              </div>
-              <div className="card" style={{ padding: 12, maxHeight: 240, overflowY: 'auto' }}>
-                <strong style={{ fontSize: 12.5, display: 'block', marginBottom: 8 }}>
-                  Inventory Items (Auto-deducted)
-                </strong>
-                {inventory.map((i) => (
-                  <label key={i.id} className="checkbox-row" style={{ marginBottom: 6, fontWeight: 500 }}>
+              {discScheme === 'bonus_sessions' && (
+                <div className="form-grid-2">
+                  <div className="form-group">
+                    <label>{t('Minimum Sessions Bought')}</label>
                     <input
-                      type="checkbox"
-                      checked={bundledInvIds.includes(i.id)}
-                      onChange={(e) =>
-                        setBundledInvIds((prev) =>
-                          e.target.checked ? [...prev, i.id] : prev.filter((id) => id !== i.id)
-                        )
-                      }
+                      type="number"
+                      min="1"
+                      max="50"
+                      className="input mono"
+                      value={discBuySess}
+                      onChange={(e) => setDiscBuySess(e.target.value)}
                     />
-                    {i.name} (Stock {i.stockQty})
-                  </label>
-                ))}
+                  </div>
+                  <div className="form-group">
+                    <label>{t('Free Bonus Sessions Added (+)')}</label>
+                    <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                      <input
+                        type="number"
+                        min="1"
+                        max="20"
+                        className="input mono"
+                        style={{ width: 90 }}
+                        value={discBonusSess}
+                        onChange={(e) => setDiscBonusSess(e.target.value)}
+                      />
+                      {[1, 2, 3].map((b) => (
+                        <button
+                          key={b}
+                          type="button"
+                          className={`btn btn-sm mono ${
+                            Number(discBonusSess) === b ? 'btn-blue' : ''
+                          }`}
+                          onClick={() => setDiscBonusSess(String(b))}
+                        >
+                          +{b}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* 3. Promo Title + Quick Tags */}
+              <div className="form-group">
+                <label>{t('Promo / Campaign Label (Optional)')}</label>
+                <input
+                  className="input"
+                  placeholder="e.g. Holiday Promo, VIP Member, Flash Sale"
+                  value={discTitle}
+                  onChange={(e) => setDiscTitle(e.target.value)}
+                />
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 4 }}>
+                  {['Holiday Promo', 'VIP Member', 'Flash Sale', 'New Client', 'Seasonal Offer'].map(
+                    (tag) => (
+                      <button
+                        key={tag}
+                        type="button"
+                        className="btn btn-sm"
+                        style={{ fontSize: 11.5, height: 24, padding: '0 8px' }}
+                        onClick={() => setDiscTitle(tag)}
+                      >
+                        {tag}
+                      </button>
+                    )
+                  )}
+                </div>
               </div>
-            </div>
-          </form>
+
+              {/* 4. Applicable Session Tiers (only when service has multiple tiers) */}
+              {discTarget.sessionTiers && discTarget.sessionTiers.length > 1 && (
+                <div className="form-group">
+                  <label>{t('Applies To Sessions')}</label>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className={`btn btn-sm ${discSessionsScope.length === 0 ? 'btn-blue' : ''}`}
+                      onClick={() => setDiscSessionsScope([])}
+                    >
+                      {t('All Session Tiers')}
+                    </button>
+                    {discTarget.sessionTiers.map((tier) => {
+                      const selected = discSessionsScope.includes(tier.sessions);
+                      return (
+                        <button
+                          key={tier.sessions}
+                          type="button"
+                          className={`btn btn-sm mono ${selected ? 'btn-blue' : ''}`}
+                          onClick={() =>
+                            setDiscSessionsScope((prev) =>
+                              prev.includes(tier.sessions)
+                                ? prev.filter((n) => n !== tier.sessions)
+                                : [...prev, tier.sessions]
+                            )
+                          }
+                        >
+                          {tier.sessions} {tier.sessions === 1 ? 'Session' : 'Sessions'}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* 5. Schedule / Validity */}
+              <div
+                style={{
+                  padding: 12,
+                  borderRadius: 10,
+                  border: '1px solid var(--border-color)',
+                  background: 'var(--bg-surface-subtle)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 10,
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                  <strong style={{ fontSize: 12.5 }}>{t('Schedule & Validity')}</strong>
+                  <div className="segmented">
+                    <button
+                      type="button"
+                      className={`segmented-btn ${!discHasDates ? 'active' : ''}`}
+                      onClick={() => setDiscHasDates(false)}
+                    >
+                      {t('Always Active')}
+                    </button>
+                    <button
+                      type="button"
+                      className={`segmented-btn ${discHasDates ? 'active' : ''}`}
+                      onClick={() => {
+                        setDiscHasDates(true);
+                        if (!discStart) setDiscStart(getTodayIso());
+                        if (!discEnd) setDiscEnd(addDays(getTodayIso(), 30));
+                      }}
+                    >
+                      {t('Date Range')}
+                    </button>
+                  </div>
+                </div>
+
+                {discHasDates && (
+                  <>
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                      {[
+                        { label: t('Today Only'), days: 0 },
+                        { label: t('7 Days'), days: 7 },
+                        { label: t('14 Days'), days: 14 },
+                        { label: t('30 Days'), days: 30 },
+                      ].map((preset) => (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() => {
+                            const today = getTodayIso();
+                            setDiscStart(today);
+                            setDiscEnd(addDays(today, preset.days));
+                          }}
+                        >
+                          {preset.label}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="form-grid-2">
+                      <div className="form-group">
+                        <label>{t('Start Date')}</label>
+                        <DatePicker value={discStart} onChange={setDiscStart} placeholder="dd/mm/yyyy" />
+                      </div>
+                      <div className="form-group">
+                        <label>{t('End Date')}</label>
+                        <DatePicker value={discEnd} onChange={setDiscEnd} placeholder="dd/mm/yyyy" />
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+
+              {/* 6. Live Price Preview */}
+              <div
+                style={{
+                  padding: 12,
+                  borderRadius: 10,
+                  border: '1px solid rgba(16, 185, 129, 0.35)',
+                  background: 'rgba(16, 185, 129, 0.07)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 6,
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <strong style={{ fontSize: 12.5, color: '#047857' }}>
+                    {t('Live Price Preview')}
+                  </strong>
+                  {(() => {
+                    const st = getDiscountStatus(draftDiscountObject);
+                    return (
+                      <span
+                        className={`badge ${
+                          st === 'active'
+                            ? 'badge-success'
+                            : st === 'scheduled'
+                            ? 'badge-warning'
+                            : 'badge-neutral'
+                        }`}
+                      >
+                        {st === 'active'
+                          ? t('ACTIVE')
+                          : st === 'scheduled'
+                          ? t('SCHEDULED')
+                          : st === 'expired'
+                          ? t('EXPIRED')
+                          : t('INACTIVE')}
+                      </span>
+                    );
+                  })()}
+                </div>
+
+                {(discTarget.sessionTiers && discTarget.sessionTiers.length > 0
+                  ? discTarget.sessionTiers
+                  : [{ sessions: 1, priceUsd: discTarget.priceUsd }]
+                ).map((tier) => {
+                  const preview = computeDiscountForPrice(
+                    draftDiscountObject,
+                    tier.priceUsd,
+                    tier.sessions,
+                    discHasDates && discStart ? discStart : getTodayIso()
+                  );
+                  return (
+                    <div
+                      key={tier.sessions}
+                      className="mono"
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        fontSize: 13,
+                      }}
+                    >
+                      <span>
+                        {tier.sessions} {tier.sessions === 1 ? 'Session' : 'Sessions'}
+                      </span>
+                      {preview.isActive && preview.savedUsd > 0 ? (
+                        <span>
+                          <span style={{ textDecoration: 'line-through', color: 'var(--text-muted)', marginRight: 8 }}>
+                            {formatUsd(tier.priceUsd)}
+                          </span>
+                          <strong style={{ color: '#047857' }}>
+                            {formatUsd(preview.finalPriceUsd)}
+                          </strong>
+                          <span style={{ fontSize: 11.5, color: '#059669', marginLeft: 6 }}>
+                            (Save {formatUsd(preview.savedUsd)})
+                          </span>
+                        </span>
+                      ) : preview.isActive && preview.bonusSessions > 0 ? (
+                        <span>
+                          <strong>{formatUsd(tier.priceUsd)}</strong>
+                          <span style={{ color: '#047857', fontWeight: 700, marginLeft: 8 }}>
+                            → {tier.sessions + preview.bonusSessions} Sessions (+{preview.bonusSessions} Free)
+                          </span>
+                        </span>
+                      ) : (
+                        <span style={{ color: 'var(--text-muted)' }}>{formatUsd(tier.priceUsd)}</span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* 7. Optional Category Bulk Apply */}
+              <label
+                className="checkbox-row"
+                style={{
+                  padding: '8px 10px',
+                  borderRadius: 8,
+                  border: '1px dashed var(--border-color)',
+                  fontSize: 12.5,
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={discApplyCategory}
+                  onChange={(e) => setDiscApplyCategory(e.target.checked)}
+                />
+                <span>
+                  {t('Also apply to all services in category')}{' '}
+                  <strong style={{ textTransform: 'capitalize' }}>
+                    &ldquo;{discTarget.category}&rdquo;
+                  </strong>
+                </span>
+              </label>
+            </form>
+          )}
         </Modal>
       </div>
     );
@@ -702,7 +2105,7 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
         <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div className="toolbar">
             <div>
-              <h2 style={{ margin: 0, fontSize: 22, fontWeight: 800 }}>Inventory &amp; POS Items</h2>
+              <h2 style={{ margin: 0, fontSize: 22, fontWeight: 800 }}>{t('Inventory & POS Items')}</h2>
               <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
                 Manage supplies and products available for sale ·{' '}
                 <strong className="mono">{inventory.length} ITEMS LISTED</strong>
@@ -811,7 +2214,7 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
                 <Search size={14} />
                 <input
                   className="search-input"
-                  placeholder="Search items by name, SKU or type..."
+                  placeholder={t('Search items by name, SKU or type...')}
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                 />
@@ -827,13 +2230,13 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
             <thead>
               <tr>
                 <th>SKU</th>
-                <th>Item Details</th>
-                <th>Seasonal Discount</th>
-                <th style={{ background: 'rgba(243, 244, 246, 0.7)' }}>Stock Count</th>
-                <th>Pricing</th>
-                <th>Supplier</th>
-                <th style={{ background: 'rgba(255, 247, 237, 0.7)' }}>New Expiry</th>
-                <th style={{ textAlign: 'right' }}>Actions</th>
+                <th>{t('Item Details')}</th>
+                <th>{t('Seasonal Discount')}</th>
+                <th style={{ background: 'rgba(243, 244, 246, 0.7)' }}>{t('Stock Count')}</th>
+                <th>{t('Pricing')}</th>
+                <th>{t('Supplier')}</th>
+                <th style={{ background: 'rgba(255, 247, 237, 0.7)' }}>{t('New Expiry')}</th>
+                <th style={{ textAlign: 'right' }}>{t('Actions')}</th>
               </tr>
             </thead>
             <tbody>
@@ -892,30 +2295,68 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
                       </div>
                     </td>
                     <td>
-                      <button
-                        type="button"
-                        className="btn btn-sm"
-                        style={{
-                          background: '#fff1f2',
-                          color: '#be123c',
-                          borderColor: '#fecdd3',
-                        }}
-                        onClick={() => {
-                          setSeasonalItem(item);
-                          setSeasPct(String(item.seasonalDiscountPercent ?? 10));
-                          setSeasStart(item.seasonalDiscountStart ?? '');
-                          setSeasEnd(item.seasonalDiscountEnd ?? '');
-                        }}
-                      >
-                        <Gift size={13} />
-                        Seasonal Discount
-                      </button>
-                      {item.seasonalDiscountPercent ? (
-                        <div style={{ fontSize: 11, fontWeight: 700, color: '#f43f5e', marginTop: 3 }}>
-                          -{item.seasonalDiscountPercent}% until{' '}
-                          {item.seasonalDiscountEnd ? formatDateDdMmYyyy(item.seasonalDiscountEnd) : '—'}
-                        </div>
-                      ) : null}
+                      {(() => {
+                        const badge = formatInventoryDiscountBadgeSummary(item);
+                        if (badge.status === 'active') {
+                          return (
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              style={{
+                                background: 'rgba(16, 185, 129, 0.12)',
+                                borderColor: 'rgba(16, 185, 129, 0.4)',
+                                color: '#047857',
+                                fontWeight: 700,
+                              }}
+                              onClick={() => openSeasonalDiscountModal(item)}
+                            >
+                              <Gift size={13} />
+                              {badge.summary}
+                            </button>
+                          );
+                        }
+                        if (badge.status === 'scheduled') {
+                          return (
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              style={{
+                                background: 'rgba(245, 158, 11, 0.12)',
+                                borderColor: 'rgba(245, 158, 11, 0.4)',
+                                color: '#b45309',
+                                fontWeight: 600,
+                              }}
+                              onClick={() => openSeasonalDiscountModal(item)}
+                            >
+                              <Gift size={13} />
+                              {t('Scheduled')}: {badge.summary}
+                            </button>
+                          );
+                        }
+                        if (badge.status === 'expired') {
+                          return (
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              style={{ color: 'var(--text-muted)' }}
+                              onClick={() => openSeasonalDiscountModal(item)}
+                            >
+                              <Gift size={13} />
+                              {t('Expired')} · {badge.summary}
+                            </button>
+                          );
+                        }
+                        return (
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-blue-outline"
+                            onClick={() => openSeasonalDiscountModal(item)}
+                          >
+                            <Gift size={13} />
+                            {t('Discount')}
+                          </button>
+                        );
+                      })()}
                     </td>
                     <td style={{ background: 'rgba(243, 244, 246, 0.35)' }}>
                       <span className={`badge ${isLow ? 'badge-danger' : 'badge-info'} mono`}>
@@ -929,9 +2370,36 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
                       <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
                         Cost: {formatUsd(item.unitCostUsd)}
                       </div>
-                      <div style={{ fontWeight: 700, color: '#4338ca' }}>
-                        Sell: {formatUsd(item.retailPriceUsd ?? 0)}
-                      </div>
+                      {(() => {
+                        const sellBase = item.retailPriceUsd ?? 0;
+                        const calc = computeDiscountForPrice(
+                          getNormalizedInventoryDiscount(item),
+                          sellBase,
+                          1
+                        );
+                        if (calc.isActive && calc.savedUsd > 0) {
+                          return (
+                            <div style={{ fontWeight: 700, color: '#059669' }}>
+                              Sell: {formatUsd(calc.finalPriceUsd)}{' '}
+                              <span
+                                style={{
+                                  textDecoration: 'line-through',
+                                  color: 'var(--text-muted)',
+                                  fontWeight: 500,
+                                  fontSize: 11.5,
+                                }}
+                              >
+                                {formatUsd(sellBase)}
+                              </span>
+                            </div>
+                          );
+                        }
+                        return (
+                          <div style={{ fontWeight: 700, color: '#4338ca' }}>
+                            Sell: {formatUsd(sellBase)}
+                          </div>
+                        );
+                      })()}
                     </td>
                     <td>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -947,6 +2415,8 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
                           onClick={() => {
                             setStockInItem(item);
                             setAddQty('5');
+                            setStockInCost(String(item.unitCostUsd ?? 0));
+                            setStockInBatch('');
                             setStockInExpiry(item.expiryDate ?? '');
                             setStockInNotes('');
                           }}
@@ -1127,6 +2597,14 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
             <input type="number" min="1" required className="input mono" value={addQty} onChange={(e) => setAddQty(e.target.value)} />
           </div>
           <div className="form-group">
+            <label>{t('Cost')} ($)</label>
+            <input type="number" step="0.01" min="0" className="input mono" placeholder="0.00" value={stockInCost} onChange={(e) => setStockInCost(e.target.value)} />
+          </div>
+          <div className="form-group">
+            <label>{t('Batch Number')}</label>
+            <input className="input mono" placeholder="e.g. B-2026-01" value={stockInBatch} onChange={(e) => setStockInBatch(e.target.value)} />
+          </div>
+          <div className="form-group">
             <label>New Expiry Date *</label>
             <DatePicker value={stockInExpiry} onChange={setStockInExpiry} />
           </div>
@@ -1169,6 +2647,8 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
                     setHistoryItem(null);
                     setStockInItem(target);
                     setAddQty('5');
+                    setStockInCost(String(target.unitCostUsd ?? 0));
+                    setStockInBatch('');
                     setStockInExpiry(target.expiryDate ?? '');
                     setStockInNotes('');
                   }}
@@ -1302,49 +2782,403 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
       <Modal
         open={Boolean(seasonalItem)}
         onClose={() => setSeasonalItem(null)}
-        title="Seasonal Discount"
-        subtitle={seasonalItem?.name}
-        size="sm"
+        title={t('Seasonal Discount')}
+        subtitle={
+          seasonalItem
+            ? `${seasonalItem.name}${seasonalItem.category ? ` (${seasonalItem.category})` : ''}`
+            : undefined
+        }
+        size="md"
         footer={
           <>
+            {seasonalItem && getNormalizedInventoryDiscount(seasonalItem) && (
+              <button
+                type="button"
+                className="btn btn-danger-outline"
+                style={{ marginRight: 'auto' }}
+                onClick={() => void handleClearSeasonalDiscount()}
+              >
+                <Trash2 size={14} />
+                {t('Remove Discount')}
+              </button>
+            )}
             <button type="button" className="btn" onClick={() => setSeasonalItem(null)}>
-              Cancel
+              {t('Cancel')}
             </button>
-            <button type="submit" form="seas-form" className="btn" style={{ background: '#e11d48', color: '#fff', borderColor: '#e11d48' }}>
-              Save
+            <button type="submit" form="seas-form" className="btn btn-blue">
+              {t('Save Discount')}
             </button>
           </>
         }
       >
-        <form
-          id="seas-form"
-          style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
-          onSubmit={async (e) => {
-            e.preventDefault();
-            if (!seasonalItem) return;
-            await services.inventory.setSeasonalDiscount(seasonalItem.id, {
-              percent: Number(seasPct) || 0,
-              start: seasStart,
-              end: seasEnd,
-            });
-            setSeasonalItem(null);
-            await loadData();
-            showToast('Seasonal discount saved');
-          }}
-        >
-          <div className="form-group">
-            <label>Discount Percentage (%) *</label>
-            <input type="number" min="0" max="100" step="0.1" required className="input mono" value={seasPct} onChange={(e) => setSeasPct(e.target.value)} />
-          </div>
-          <div className="form-group">
-            <label>Start Date *</label>
-            <DatePicker value={seasStart} onChange={setSeasStart} />
-          </div>
-          <div className="form-group">
-            <label>End Date *</label>
-            <DatePicker value={seasEnd} onChange={setSeasEnd} />
-          </div>
-        </form>
+        {seasonalItem && (
+          <form
+            id="seas-form"
+            style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
+            onSubmit={handleSaveSeasonalDiscount}
+          >
+            {/* 1. Discount Scheme Selector */}
+            <div className="form-group">
+              <label>{t('Discount Scheme')}</label>
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+                  gap: 8,
+                }}
+              >
+                {(
+                  [
+                    {
+                      id: 'percent',
+                      title: t('Percentage Off (%)'),
+                      desc: t('e.g. 10%, 20%, 30% off'),
+                    },
+                    {
+                      id: 'fixed_usd',
+                      title: t('Fixed Amount Off ($)'),
+                      desc: t('e.g. $20, $50, $100 off'),
+                    },
+                    {
+                      id: 'promo_price',
+                      title: t('Special Promo Price ($)'),
+                      desc: t('Set exact sale price'),
+                    },
+                  ] as const
+                ).map((opt) => {
+                  const active = seasScheme === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => {
+                        setSeasScheme(opt.id);
+                        if (opt.id === 'percent' && Number(seasVal) > 100) {
+                          setSeasVal('15');
+                        } else if (opt.id === 'promo_price') {
+                          const sellBase = seasonalItem.retailPriceUsd ?? seasonalItem.unitCostUsd;
+                          setSeasVal(String(Math.max(0, Math.round(sellBase * 0.85))));
+                        }
+                      }}
+                      style={{
+                        textAlign: 'left',
+                        padding: '10px 12px',
+                        borderRadius: 10,
+                        cursor: 'pointer',
+                        border: active
+                          ? '1.5px solid var(--action-blue)'
+                          : '1px solid var(--border-color)',
+                        background: active
+                          ? 'rgba(37, 99, 235, 0.08)'
+                          : 'var(--bg-surface)',
+                        color: 'var(--text-primary)',
+                      }}
+                    >
+                      <div
+                        style={{
+                          fontWeight: 700,
+                          fontSize: 12.5,
+                          color: active ? 'var(--action-blue)' : 'var(--text-primary)',
+                        }}
+                      >
+                        {opt.title}
+                      </div>
+                      <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
+                        {opt.desc}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* 2. Scheme Value + Quick Presets */}
+            {seasScheme === 'percent' && (
+              <div className="form-group">
+                <label>{t('Discount Percentage (%)')}</label>
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <input
+                    type="number"
+                    min="1"
+                    max="100"
+                    step="0.5"
+                    className="input mono"
+                    style={{ width: 120, fontWeight: 700 }}
+                    value={seasVal}
+                    onChange={(e) => setSeasVal(e.target.value)}
+                  />
+                  <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+                    {[5, 10, 15, 20, 25, 30, 50].map((p) => (
+                      <button
+                        key={p}
+                        type="button"
+                        className={`btn btn-sm mono ${
+                          Number(seasVal) === p ? 'btn-blue' : ''
+                        }`}
+                        onClick={() => setSeasVal(String(p))}
+                      >
+                        {p}%
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {seasScheme === 'fixed_usd' && (
+              <div className="form-group">
+                <label>{t('Amount Off ($ USD)')}</label>
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <input
+                    type="number"
+                    min="1"
+                    step="0.01"
+                    className="input mono"
+                    style={{ width: 130, fontWeight: 700 }}
+                    value={seasVal}
+                    onChange={(e) => setSeasVal(e.target.value)}
+                  />
+                  <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+                    {[5, 10, 20, 30, 50].map((amt) => (
+                      <button
+                        key={amt}
+                        type="button"
+                        className={`btn btn-sm mono ${
+                          Number(seasVal) === amt ? 'btn-blue' : ''
+                        }`}
+                        onClick={() => setSeasVal(String(amt))}
+                      >
+                        -${amt}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {seasScheme === 'promo_price' && (
+              <div className="form-group">
+                <label>
+                  {t('Special Promo Price ($ USD)')} ·{' '}
+                  <span className="mono" style={{ color: 'var(--text-muted)', fontWeight: 500 }}>
+                    Sell {formatUsd(seasonalItem.retailPriceUsd ?? seasonalItem.unitCostUsd)}
+                  </span>
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  className="input mono"
+                  style={{ maxWidth: 180, fontWeight: 700 }}
+                  value={seasVal}
+                  onChange={(e) => setSeasVal(e.target.value)}
+                />
+              </div>
+            )}
+
+            {/* 3. Promo Title + Quick Tags */}
+            <div className="form-group">
+              <label>{t('Promo / Campaign Label (Optional)')}</label>
+              <input
+                className="input"
+                placeholder="e.g. Holiday Promo, VIP Member, Flash Sale"
+                value={seasTitle}
+                onChange={(e) => setSeasTitle(e.target.value)}
+              />
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 4 }}>
+                {['Holiday Promo', 'VIP Member', 'Flash Sale', 'New Client', 'Seasonal Offer'].map(
+                  (tag) => (
+                    <button
+                      key={tag}
+                      type="button"
+                      className="btn btn-sm"
+                      style={{ fontSize: 11.5, height: 24, padding: '0 8px' }}
+                      onClick={() => setSeasTitle(tag)}
+                    >
+                      {tag}
+                    </button>
+                  )
+                )}
+              </div>
+            </div>
+
+            {/* 4. Schedule / Validity */}
+            <div
+              style={{
+                padding: 12,
+                borderRadius: 10,
+                border: '1px solid var(--border-color)',
+                background: 'var(--bg-surface-subtle)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 10,
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                <strong style={{ fontSize: 12.5 }}>{t('Schedule & Validity')}</strong>
+                <div className="segmented">
+                  <button
+                    type="button"
+                    className={`segmented-btn ${!seasHasDates ? 'active' : ''}`}
+                    onClick={() => setSeasHasDates(false)}
+                  >
+                    {t('Always Active')}
+                  </button>
+                  <button
+                    type="button"
+                    className={`segmented-btn ${seasHasDates ? 'active' : ''}`}
+                    onClick={() => {
+                      setSeasHasDates(true);
+                      if (!seasStart) setSeasStart(getTodayIso());
+                      if (!seasEnd) setSeasEnd(addDays(getTodayIso(), 30));
+                    }}
+                  >
+                    {t('Date Range')}
+                  </button>
+                </div>
+              </div>
+
+              {seasHasDates && (
+                <>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    {[
+                      { label: t('Today Only'), days: 0 },
+                      { label: t('7 Days'), days: 7 },
+                      { label: t('14 Days'), days: 14 },
+                      { label: t('30 Days'), days: 30 },
+                    ].map((preset) => (
+                      <button
+                        key={preset.label}
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={() => {
+                          const today = getTodayIso();
+                          setSeasStart(today);
+                          setSeasEnd(addDays(today, preset.days));
+                        }}
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="form-grid-2">
+                    <div className="form-group">
+                      <label>{t('Start Date')}</label>
+                      <DatePicker value={seasStart} onChange={setSeasStart} placeholder="dd/mm/yyyy" />
+                    </div>
+                    <div className="form-group">
+                      <label>{t('End Date')}</label>
+                      <DatePicker value={seasEnd} onChange={setSeasEnd} placeholder="dd/mm/yyyy" />
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* 5. Live Price Preview */}
+            <div
+              style={{
+                padding: 12,
+                borderRadius: 10,
+                border: '1px solid rgba(16, 185, 129, 0.35)',
+                background: 'rgba(16, 185, 129, 0.07)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 6,
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <strong style={{ fontSize: 12.5, color: '#047857' }}>
+                  {t('Live Price Preview')}
+                </strong>
+                {(() => {
+                  const st = getDiscountStatus(draftSeasDiscountObject);
+                  return (
+                    <span
+                      className={`badge ${
+                        st === 'active'
+                          ? 'badge-success'
+                          : st === 'scheduled'
+                          ? 'badge-warning'
+                          : 'badge-neutral'
+                      }`}
+                    >
+                      {st === 'active'
+                        ? t('ACTIVE')
+                        : st === 'scheduled'
+                        ? t('SCHEDULED')
+                        : st === 'expired'
+                        ? t('EXPIRED')
+                        : t('INACTIVE')}
+                    </span>
+                  );
+                })()}
+              </div>
+              {(() => {
+                const baseSell = seasonalItem.retailPriceUsd ?? seasonalItem.unitCostUsd;
+                const preview = computeDiscountForPrice(
+                  draftSeasDiscountObject,
+                  baseSell,
+                  1,
+                  seasHasDates && seasStart ? seasStart : getTodayIso()
+                );
+                return (
+                  <div
+                    className="mono"
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      fontSize: 13,
+                    }}
+                  >
+                    <span>{t('Sell')}</span>
+                    {preview.isActive && preview.savedUsd > 0 ? (
+                      <span>
+                        <span style={{ textDecoration: 'line-through', color: 'var(--text-muted)', marginRight: 8 }}>
+                          {formatUsd(baseSell)}
+                        </span>
+                        <strong style={{ color: '#047857' }}>
+                          {formatUsd(preview.finalPriceUsd)}
+                        </strong>
+                        <span style={{ fontSize: 11.5, color: '#059669', marginLeft: 6 }}>
+                          (Save {formatUsd(preview.savedUsd)})
+                        </span>
+                      </span>
+                    ) : (
+                      <span style={{ color: 'var(--text-muted)' }}>{formatUsd(baseSell)}</span>
+                    )}
+                  </div>
+                );
+              })()}
+            </div>
+
+            {/* 6. Optional Category Bulk Apply */}
+            {seasonalItem.category && (
+              <label
+                className="checkbox-row"
+                style={{
+                  padding: '8px 10px',
+                  borderRadius: 8,
+                  border: '1px dashed var(--border-color)',
+                  fontSize: 12.5,
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={seasApplyCategory}
+                  onChange={(e) => setSeasApplyCategory(e.target.checked)}
+                />
+                <span>
+                  {t('Also apply to all services in category')}{' '}
+                  <strong style={{ textTransform: 'capitalize' }}>
+                    &ldquo;{seasonalItem.category}&rdquo;
+                  </strong>
+                </span>
+              </label>
+            )}
+          </form>
+        )}
       </Modal>
     </div>
   );

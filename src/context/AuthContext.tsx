@@ -1,5 +1,6 @@
 import { createContext, useContext, useState } from 'react';
 import type { ReactNode } from 'react';
+import { mockStaff } from '../services/mock/seed';
 import type { StaffRole } from '../types/clinic';
 
 export interface AuthUser {
@@ -18,36 +19,14 @@ export interface DemoAccount {
 
 export const DEMO_ACCOUNTS: DemoAccount[] = [
   {
-    email: 'frontdesk@refineclinic.th',
-    password: 'clinic1234',
+    email: 'refine',
+    password: 'refinebeta',
     user: {
-      id: 'stf-4',
-      name: 'Khun Mint T.',
-      email: 'frontdesk@refineclinic.th',
-      role: 'front_desk',
-      roleLabel: 'Front Desk',
-    },
-  },
-  {
-    email: 'doctor@refineclinic.th',
-    password: 'clinic1234',
-    user: {
-      id: 'stf-1',
-      name: 'Dr. Nattapong S.',
-      email: 'doctor@refineclinic.th',
-      role: 'doctor',
-      roleLabel: 'Doctor',
-    },
-  },
-  {
-    email: 'manager@refineclinic.th',
-    password: 'clinic1234',
-    user: {
-      id: 'stf-5',
-      name: 'Khun Fern R.',
-      email: 'manager@refineclinic.th',
-      role: 'manager',
-      roleLabel: 'Manager',
+      id: 'stf-master',
+      name: 'Refine Master',
+      email: 'refine',
+      role: 'admin',
+      roleLabel: 'Master Admin',
     },
   },
 ];
@@ -73,20 +52,45 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = (email: string, password: string) => {
     const normalized = email.trim().toLowerCase();
+    const normalizedPhone = email.replace(/[\s-]/g, '');
+
     const match = DEMO_ACCOUNTS.find(
       (acc) => acc.email.toLowerCase() === normalized && acc.password === password
     );
 
-    if (!match) {
-      return {
-        ok: false,
-        error: 'Invalid email or password. Use one of the clinic demo credentials below.',
-      };
+    if (match) {
+      setUser(match.user);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(match.user));
+      return { ok: true };
     }
 
-    setUser(match.user);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(match.user));
-    return { ok: true };
+    const staffMatch = mockStaff.find((s) => {
+      if (!s.active || !s.password) return false;
+      const sPhone = (s.phone ?? '').replace(/[\s-]/g, '');
+      const sEmail = (s.email ?? '').trim().toLowerCase();
+      return (
+        (sPhone === normalizedPhone || (sEmail && sEmail === normalized)) &&
+        s.password === password
+      );
+    });
+
+    if (staffMatch) {
+      const staffUser: AuthUser = {
+        id: staffMatch.id,
+        name: staffMatch.name,
+        email: staffMatch.email ?? staffMatch.phone ?? '',
+        role: staffMatch.role,
+        roleLabel: staffMatch.specialty ?? staffMatch.role,
+      };
+      setUser(staffUser);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(staffUser));
+      return { ok: true };
+    }
+
+    return {
+      ok: false,
+      error: 'Invalid account/phone or password.',
+    };
   };
 
   const logout = () => {

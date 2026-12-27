@@ -6,6 +6,7 @@ import type {
   DepositRecord,
   FollowUpItem,
   InventoryItem,
+  MedicalHistoryRecord,
   Patient,
   PatientDocument,
   PatientNote,
@@ -88,9 +89,13 @@ export interface IPatientService {
     content: string,
     authorName: string,
     title?: string,
-    date?: string
+    date?: string,
+    medicalHistory?: MedicalHistoryRecord
   ): Promise<PatientNote>;
-  updateNote(noteId: string, patch: { title?: string; content: string; date?: string }): Promise<PatientNote>;
+  updateNote(
+    noteId: string,
+    patch: { title?: string; content: string; date?: string; medicalHistory?: MedicalHistoryRecord }
+  ): Promise<PatientNote>;
   toggleNoteDone(noteId: string): Promise<void>;
   deleteNote(noteId: string): Promise<void>;
   addTreatment(
@@ -101,6 +106,7 @@ export interface IPatientService {
   addClinicalRecord(
     input: Omit<ClinicalRecord, 'id'>
   ): Promise<ClinicalRecord>;
+  deleteClinicalRecord(recordId: string): Promise<void>;
   addPrescription(input: Omit<Prescription, 'id'>): Promise<Prescription>;
   addDeposit(input: Omit<DepositRecord, 'id'>): Promise<DepositRecord>;
   addDocument(input: Omit<PatientDocument, 'id'>): Promise<PatientDocument>;
@@ -110,6 +116,15 @@ export interface IPatientService {
     method: PaymentMethod,
     meta?: { receivedBy?: string; date?: string }
   ): Promise<PosTransaction>;
+  updatePackageStaff(
+    packageId: string,
+    patch: { doctorName?: string; assistantName?: string }
+  ): Promise<PatientPackage>;
+  deductPackageSession(
+    packageId: string,
+    count?: number,
+    meta?: { deductedBy?: string; doctorName?: string; assistantName?: string }
+  ): Promise<PatientPackage>;
 }
 
 export interface CreateCheckoutInput {
@@ -121,6 +136,7 @@ export interface CreateCheckoutInput {
   discountUsd: number;
   taxUsd?: number;
   totalUsd: number;
+  requestedPartialUsd?: number;
   payments: PaymentSplit[];
   commissionStaffId?: string;
   commissionUsd?: number;
@@ -133,4 +149,6 @@ export interface IPosService {
   listAll(): Promise<PosTransaction[]>;
   listTodayTransactions(): Promise<PosTransaction[]>;
   createCheckout(input: CreateCheckoutInput): Promise<PosTransaction>;
+  updateInvoice(invoiceId: string, input: CreateCheckoutInput): Promise<PosTransaction>;
+  setRequestedPartial(invoiceId: string, amountUsd?: number): Promise<PosTransaction>;
 }

@@ -9,6 +9,7 @@ export interface StaffMember {
   specialty?: string;
   phone?: string;
   email?: string;
+  password?: string;
   hasLoginAccount?: boolean;
   commissionRate: number;
   active: boolean;
@@ -16,6 +17,16 @@ export interface StaffMember {
 }
 
 export type Gender = 'Female' | 'Male' | 'Other';
+
+export interface MedicalHistoryRecord {
+  photos?: string[]; // data URLs of patient photos
+  chiefComplaint: string;
+  historyOfPresentIllness: string;
+  pastMedicalHistory: string;
+  familyHistory: string;
+  diagnosis: string;
+  treatmentPlans: string;
+}
 
 export interface PatientNote {
   id: string;
@@ -25,6 +36,7 @@ export interface PatientNote {
   content: string;
   authorName: string;
   done: boolean;
+  medicalHistory?: MedicalHistoryRecord;
 }
 
 export interface ClinicalRecord {
@@ -132,6 +144,7 @@ export interface TreatmentRecord {
   treatmentName: string;
   providerName: string;
   quantity: number;
+  sessions?: number;
   unitPriceUsd: number;
   discountUsd: number;
   totalUsd: number;
@@ -158,40 +171,131 @@ export type ServiceCategory =
   | 'tirzepatide'
   | string;
 
+export interface ServiceSessionTier {
+  sessions: number;
+  priceUsd: number;
+  /** Package contents specific to this session option */
+  bundledServices?: BundledServiceEntry[];
+  bundledInventory?: BundledInventoryEntry[];
+}
+
+export type DiscountSchemeType =
+  | 'percent'
+  | 'fixed_usd'
+  | 'promo_price'
+  | 'bonus_sessions';
+
+export interface ServiceDiscount {
+  active: boolean;
+  scheme: DiscountSchemeType;
+  title?: string;
+  /** Value for percent (0-100), fixed_usd ($ off), or promo_price (target $) */
+  value: number;
+  /** For bonus_sessions: minimum sessions bought to trigger free bonus sessions */
+  buySessions?: number;
+  /** For bonus_sessions: number of free bonus sessions added */
+  bonusSessions?: number;
+  /** Empty / undefined means applies to all session tiers; otherwise specific session counts */
+  applicableSessions?: number[];
+  /** Ongoing if false/omitted; date-bounded if true */
+  hasDateRange?: boolean;
+  startDate?: string; // YYYY-MM-DD
+  endDate?: string; // YYYY-MM-DD
+}
+
+export interface BundledServiceEntry {
+  serviceId: string;
+  sessions: number;
+}
+
+export interface BundledInventoryEntry {
+  inventoryId: string;
+  qty: number;
+  /** Optional custom deduction per session-tier, e.g. { 3: 3, 5: 5 } */
+  qtyBySessions?: Record<number, number>;
+}
+
 export interface ServiceItem {
   id: string;
   name: string;
   category: ServiceCategory;
   priceUsd: number;
+  sessionTiers?: ServiceSessionTier[];
   durationMinutes?: number;
   description?: string;
   linkedInventoryId?: string;
+  discount?: ServiceDiscount;
   discountTitle?: string;
   discountStart?: string;
   discountEnd?: string;
   discountPercent?: number;
+  bundledServices?: BundledServiceEntry[];
+  bundledInventory?: BundledInventoryEntry[];
   bundledServiceIds?: string[];
   bundledInventoryIds?: string[];
   active: boolean;
 }
 
+export interface PackageDeductionLog {
+  id: string;
+  date: string; // YYYY-MM-DD (displayed dd/mm/yyyy)
+  time: string; // HH:mm
+  sessionsDeducted: number;
+  remainingAfter: number;
+  deductedBy?: string;
+  doctorName?: string;
+  assistantName?: string;
+}
+
 export interface PatientPackage {
   id: string;
   patientId: string;
+  invoiceId?: string;
   packageName: string;
   totalSessions: number;
   remainingSessions: number;
   purchasePriceUsd: number;
   purchasedAt: string; // YYYY-MM-DD
   expiresAt?: string; // YYYY-MM-DD
+  doctorName?: string;
+  assistantName?: string;
+  deductionHistory?: PackageDeductionLog[];
+}
+
+export interface StockBatch {
+  id: string;
+  batchNumber: string;
+  qtyRemaining: number;
+  unitCostUsd?: number;
+  expiryDate?: string;
+  receivedAt: string; // YYYY-MM-DD HH:mm
 }
 
 export interface StockHistoryEntry {
   id: string;
   dateTime: string;
   qtyAdded: number;
+  unitCostUsd?: number;
+  batchNumber?: string;
   newExpiry?: string;
   notes?: string;
+}
+
+export interface StockUsageLog {
+  id: string;
+  date: string; // YYYY-MM-DD
+  time: string; // HH:mm
+  inventoryId: string;
+  sku: string;
+  itemName: string;
+  batchNumber?: string;
+  qtyUsed: number;
+  remainingAfter: number;
+  sourceType: 'direct_pos' | 'service_bundle' | 'manual';
+  sourceName: string;
+  invoiceNumber?: string;
+  patientName?: string;
+  staffName?: string;
 }
 
 export interface InventoryItem {
@@ -199,16 +303,22 @@ export interface InventoryItem {
   sku: string;
   name: string;
   category?: string;
+  subcategory?: string;
+  packageSize?: string;
   unit: string;
+  unitsPerBox?: number;
   stockQty: number;
   reorderLevel: number;
   unitCostUsd: number;
   retailPriceUsd?: number;
   supplier?: string;
+  supplierContact?: string;
   expiryDate?: string; // YYYY-MM-DD
+  discount?: ServiceDiscount;
   seasonalDiscountPercent?: number;
   seasonalDiscountStart?: string;
   seasonalDiscountEnd?: string;
+  batches?: StockBatch[];
   stockHistory?: StockHistoryEntry[];
 }
 
@@ -226,6 +336,9 @@ export interface PosLineItem {
   name: string;
   category: ServiceCategory;
   quantity: number;
+  sessions?: number;
+  /** Session tier purchased (excluding bonus sessions) */
+  purchasedSessions?: number;
   unitPriceUsd: number;
   itemDiscountUsd?: number;
   commissionUsd?: number;
@@ -245,6 +358,7 @@ export interface PosTransaction {
   totalUsd: number;
   paidUsd: number;
   balanceDueUsd: number;
+  requestedPartialUsd?: number;
   payments: PaymentSplit[];
   commissionStaffId?: string;
   commissionUsd?: number;

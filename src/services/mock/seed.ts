@@ -13,10 +13,12 @@ import type {
   Prescription,
   ServiceItem,
   StaffMember,
+  StockUsageLog,
   TreatmentRecord,
 } from '../../types/clinic';
 import { getTodayIso } from '../../utils/format';
 import { FULL_MOCK_CATALOG, FULL_MOCK_INVENTORY } from './catalogData';
+import { loadMockList, STORAGE_KEYS } from './storage';
 
 const TODAY = getTodayIso();
 
@@ -43,7 +45,7 @@ export const mockSettings: ClinicSettings = {
   },
 };
 
-export const mockStaff: StaffMember[] = [
+export const mockStaff: StaffMember[] = loadMockList<StaffMember>(STORAGE_KEYS.staff, [
   {
     id: 'stf-1',
     name: 'Dr. Nattapong S.',
@@ -98,11 +100,14 @@ export const mockStaff: StaffMember[] = [
     commissionRate: 0,
     active: true,
   },
-];
+]);
 
-export const mockCatalog: ServiceItem[] = [...FULL_MOCK_CATALOG];
+export const mockCatalog: ServiceItem[] = loadMockList<ServiceItem>(
+  STORAGE_KEYS.catalog,
+  [...FULL_MOCK_CATALOG]
+);
 
-export const mockPatients: Patient[] = [
+export const mockPatients: Patient[] = loadMockList<Patient>(STORAGE_KEYS.patients, [
   {
     id: 'pat-1',
     code: 'P0001',
@@ -170,9 +175,9 @@ export const mockPatients: Patient[] = [
     consentDate: '2026-09-18',
     createdAt: '2026-09-18',
   },
-];
+]);
 
-export const mockPatientNotes: PatientNote[] = [
+export const mockPatientNotes: PatientNote[] = loadMockList<PatientNote>(STORAGE_KEYS.notes, [
   {
     id: 'pn-1',
     patientId: 'pat-1',
@@ -197,7 +202,7 @@ export const mockPatientNotes: PatientNote[] = [
     authorName: 'Khun Mint T.',
     done: false,
   },
-];
+]);
 
 export const mockTreatmentHistory: TreatmentRecord[] = [
   {
@@ -229,7 +234,7 @@ export const mockTreatmentHistory: TreatmentRecord[] = [
   },
 ];
 
-export const mockClinicalRecords: ClinicalRecord[] = [
+export const mockClinicalRecords: ClinicalRecord[] = loadMockList<ClinicalRecord>(STORAGE_KEYS.clinicalRecords, [
   {
     id: 'cr-1',
     patientId: 'pat-1',
@@ -240,7 +245,7 @@ export const mockClinicalRecords: ClinicalRecord[] = [
     costUsd: 172,
     notes: 'Advise SPF 50+ daily and avoid direct sun for 7 days.',
   },
-];
+]);
 
 export const mockPrescriptions: Prescription[] = [
   {
@@ -292,7 +297,7 @@ export const mockDocuments: PatientDocument[] = [
   },
 ];
 
-export const mockPatientPackages: PatientPackage[] = [
+export const mockPatientPackages: PatientPackage[] = loadMockList<PatientPackage>(STORAGE_KEYS.packages, [
   {
     id: 'pkg-1',
     patientId: 'pat-1',
@@ -313,7 +318,7 @@ export const mockPatientPackages: PatientPackage[] = [
     purchasedAt: '2026-12-01',
     expiresAt: '2027-12-01',
   },
-];
+]);
 
 export const mockAppointments: Appointment[] = [
   {
@@ -378,9 +383,17 @@ export const mockAppointments: Appointment[] = [
   },
 ];
 
-export const mockInventory: InventoryItem[] = [...FULL_MOCK_INVENTORY];
+export const mockInventory: InventoryItem[] = loadMockList<InventoryItem>(
+  STORAGE_KEYS.inventory,
+  [...FULL_MOCK_INVENTORY]
+);
 
-export const mockTransactions: PosTransaction[] = [
+export const mockStockUsageLogs: StockUsageLog[] = loadMockList<StockUsageLog>(
+  STORAGE_KEYS.stockUsage,
+  []
+);
+
+export const mockTransactions: PosTransaction[] = loadMockList<PosTransaction>(STORAGE_KEYS.transactions, [
   {
     id: 'tx-1',
     receiptNumber: 'INV-20261226-001',
@@ -463,7 +476,7 @@ export const mockTransactions: PosTransaction[] = [
     commissionUsd: 63,
     createdAt: '2026-12-20T14:30:00+07:00',
   },
-];
+]);
 
 export const mockFollowUps: FollowUpItem[] = [
   {

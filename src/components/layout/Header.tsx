@@ -1,5 +1,6 @@
-import { Calendar, LogOut, Menu, Moon, Sun } from 'lucide-react';
+import { Calendar, Globe, LogOut, Menu, Moon, Sun } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../context/LanguageContext';
 import { useTheme } from '../../context/ThemeContext';
 import { formatDateDdMmYyyy, getTodayBangkokIso } from '../../utils/format';
 
@@ -11,6 +12,7 @@ interface HeaderProps {
 export function Header({ title, onOpenMenu }: HeaderProps) {
   const { theme, toggleTheme } = useTheme();
   const { user, logout } = useAuth();
+  const { lang, setLang, t } = useLanguage();
   const todayFormatted = formatDateDdMmYyyy(getTodayBangkokIso());
 
   return (
@@ -24,10 +26,35 @@ export function Header({ title, onOpenMenu }: HeaderProps) {
         >
           <Menu size={18} />
         </button>
-        <h1 className="header-title">{title}</h1>
+        <h1 className="header-title">{t(title)}</h1>
       </div>
 
       <div className="header-right">
+        <div
+          className="segmented"
+          style={{ height: 30, padding: 2 }}
+          role="group"
+          aria-label="Language switcher"
+        >
+          <button
+            type="button"
+            className={`segmented-btn ${lang === 'en' ? 'active' : ''}`}
+            style={{ padding: '2px 8px', fontSize: 11.5, display: 'inline-flex', alignItems: 'center', gap: 4 }}
+            onClick={() => setLang('en')}
+          >
+            <Globe size={12} />
+            EN
+          </button>
+          <button
+            type="button"
+            className={`segmented-btn ${lang === 'km' ? 'active' : ''}`}
+            style={{ padding: '2px 8px', fontSize: 11.5 }}
+            onClick={() => setLang('km')}
+          >
+            ខ្មែរ
+          </button>
+        </div>
+
         <div className="header-meta" title="Clinic date (Asia/Bangkok)">
           <Calendar size={14} />
           <span className="mono">{todayFormatted}</span>
@@ -47,10 +74,10 @@ export function Header({ title, onOpenMenu }: HeaderProps) {
           className="btn btn-icon"
           onClick={toggleTheme}
           aria-label={
-            theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'
+            theme === 'light' ? t('Switch to dark mode') : t('Switch to light mode')
           }
           title={
-            theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'
+            theme === 'light' ? t('Switch to dark mode') : t('Switch to light mode')
           }
         >
           {theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}
@@ -60,11 +87,11 @@ export function Header({ title, onOpenMenu }: HeaderProps) {
           type="button"
           className="btn btn-sm"
           onClick={logout}
-          title="Logout"
+          title={t('Logout')}
           style={{ color: 'var(--text-muted)' }}
         >
           <LogOut size={14} />
-          Logout
+          {t('Logout')}
         </button>
       </div>
     </header>

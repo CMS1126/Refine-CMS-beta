@@ -1,6 +1,7 @@
 import { X } from 'lucide-react';
 import { useEffect } from 'react';
 import type { ReactNode } from 'react';
+import { useLanguage } from '../../context/LanguageContext';
 import './Modal.css';
 
 interface ModalProps {
@@ -8,7 +9,7 @@ interface ModalProps {
   onClose: () => void;
   title: string;
   subtitle?: string;
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'sm' | 'md' | 'lg' | 'xl';
   children: ReactNode;
   footer?: ReactNode;
 }
@@ -22,6 +23,7 @@ export function Modal({
   children,
   footer,
 }: ModalProps) {
+  const { t } = useLanguage();
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -41,13 +43,13 @@ export function Modal({
       }}
       role="dialog"
       aria-modal="true"
-      aria-label={title}
+      aria-label={t(title)}
     >
       <div className={`modal-panel modal-${size}`}>
         <div className="modal-header">
           <div>
-            <h2 className="modal-title">{title}</h2>
-            {subtitle && <p className="modal-subtitle">{subtitle}</p>}
+            <h2 className="modal-title">{t(title)}</h2>
+            {subtitle && <p className="modal-subtitle">{t(subtitle)}</p>}
           </div>
           <button
             type="button"

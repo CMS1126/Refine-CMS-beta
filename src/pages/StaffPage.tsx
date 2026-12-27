@@ -6,10 +6,12 @@ import {
   FileText,
   Filter,
   Mail,
+  Pen,
   Phone,
   Plus,
   Search,
   Shield,
+  Trash2,
   Users,
   Wallet,
 } from 'lucide-react';
@@ -18,6 +20,7 @@ import type { FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { DatePicker } from '../components/ui/DatePicker';
 import { Modal } from '../components/ui/Modal';
+import { useLanguage } from '../context/LanguageContext';
 import { services } from '../services';
 import type { PosTransaction, StaffMember, StaffRole } from '../types/clinic';
 import { formatDateDdMmYyyy, formatUsd } from '../utils/format';
@@ -60,16 +63,19 @@ function roleLabel(role: StaffRole): string {
   }
 }
 
-export function StaffPage() {
+export function StaffPage({ embedded: _embedded }: { embedded?: boolean } = {}) {
   const { id: perfStaffId } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { t } = useLanguage();
 
   const [staff, setStaff] = useState<StaffMember[]>([]);
   const [invoices, setInvoices] = useState<PosTransaction[]>([]);
   const [toast, setToast] = useState<string | null>(null);
 
-  // Add Staff Modal
+  // Add / Edit Staff Modal
   const [addOpen, setAddOpen] = useState(false);
+  const [editingStaff, setEditingStaff] = useState<StaffMember | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<StaffMember | null>(null);
   const [stName, setStName] = useState('');
   const [stRole, setStRole] = useState<StaffRole>('doctor');
   const [stSpec, setStSpec] = useState('');
@@ -107,25 +113,67 @@ export function StaffPage() {
     void loadData();
   }, [loadData]);
 
-  const handleAddStaff = async (e: FormEvent) => {
+  const openAddStaffModal = () => {
+    setEditingStaff(null);
+    setStName('');
+    setStSpec('');
+    setStPhone('');
+    setStEmail('');
+    setStPassword('');
+    setStRole('doctor');
+    setStComm('15');
+    setAddOpen(true);
+  };
+
+  const openEditStaffModal = (member: StaffMember) => {
+    setEditingStaff(member);
+    setStName(member.name);
+    setStSpec(member.specialty ?? '');
+    setStPhone(member.phone ?? '');
+    setStEmail(member.email ?? '');
+    setStPassword('');
+    setStRole(member.role);
+    setStComm(String(Math.round(member.commissionRate * 100)));
+    setAddOpen(true);
+  };
+
+  const handleSaveStaff = async (e: FormEvent) => {
     e.preventDefault();
-    if (!stName.trim() || !stPhone.trim() || stPassword.length < 10) return;
-    await services.staff.create({
-      name: stName.trim(),
-      role: stRole,
-      specialty: stSpec.trim() || undefined,
-      phone: stPhone.trim(),
-      email: stEmail.trim() || undefined,
-      commissionRate: (Number(stComm) || 0) / 100,
-    });
+    if (!stName.trim() || !stPhone.trim()) return;
+    if (!editingStaff && stPassword.length < 8) return;
+    if (editingStaff && stPassword.length > 0 && stPassword.length < 8) return;
+
+    if (editingStaff) {
+      await services.staff.update(editingStaff.id, {
+        name: stName.trim(),
+        role: stRole,
+        specialty: stSpec.trim() || undefined,
+        phone: stPhone.trim(),
+        email: stEmail.trim() || undefined,
+        password: stPassword || undefined,
+        commissionRate: (Number(stComm) || 0) / 100,
+      });
+      showToast('Staff details updated');
+    } else {
+      await services.staff.create({
+        name: stName.trim(),
+        role: stRole,
+        specialty: stSpec.trim() || undefined,
+        phone: stPhone.trim(),
+        email: stEmail.trim() || undefined,
+        password: stPassword,
+        commissionRate: (Number(stComm) || 0) / 100,
+      });
+      showToast('Staff account created');
+    }
     setAddOpen(false);
+    setEditingStaff(null);
     setStName('');
     setStSpec('');
     setStPhone('');
     setStEmail('');
     setStPassword('');
     await loadData();
-    showToast('Staff account created');
   };
 
   const activeStaff = useMemo(
@@ -163,10 +211,10 @@ export function StaffPage() {
           <button
             type="button"
             className="btn"
-            onClick={() => navigate('/staff')}
+            onClick={() => navigate('/settings?tab=staff')}
           >
             <ArrowLeft size={15} />
-            Back to StaffList
+            {t('Back to StaffList')}
           </button>
         </div>
 
@@ -216,7 +264,7 @@ export function StaffPage() {
 
             <div>
               <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--action-blue)', letterSpacing: '0.06em' }}>
-                PERFORMANCE DETAILS
+                {t('PERFORMANCE DETAILS')}
               </div>
               <h2 style={{ margin: '2px 0 4px', fontSize: 22, fontWeight: 800 }}>
                 {activeStaff.name}
@@ -241,11 +289,11 @@ export function StaffPage() {
             }}
           >
             <div className="form-group" style={{ width: 145 }}>
-              <label>FROM DATE</label>
+              <label>{t('FROM DATE')}</label>
               <DatePicker value={fromDate} onChange={setFromDate} placeholder="dd/mm/yyyy" />
             </div>
             <div className="form-group" style={{ width: 145 }}>
-              <label>TO DATE</label>
+              <label>{t('TO DATE')}</label>
               <DatePicker value={toDate} onChange={setToDate} placeholder="dd/mm/yyyy" />
             </div>
             <button
@@ -257,7 +305,7 @@ export function StaffPage() {
               }}
             >
               <Filter size={14} />
-              Apply Filter
+              {t('Apply Filter')}
             </button>
             <button
               type="button"
@@ -265,7 +313,7 @@ export function StaffPage() {
               onClick={() => setRbacOpen(true)}
             >
               <Shield size={14} />
-              Role
+              {t('Role')}
             </button>
           </div>
         </div>
@@ -513,20 +561,20 @@ export function StaffPage() {
       >
         <div>
           <h2 className="serif" style={{ margin: 0, fontSize: 28, fontWeight: 700 }}>
-            StaffList
+            {t('StaffList')}
           </h2>
           <p style={{ margin: '4px 0 0', fontSize: 13.5, color: 'var(--text-muted)' }}>
-            Manage staff profiles and role-based accounts. Click a specialist to view performance.
+            {t('Manage staff profiles and role-based accounts. Click a specialist to view performance.')}
           </p>
         </div>
 
         <button
           type="button"
           className="btn btn-pink btn-lg"
-          onClick={() => setAddOpen(true)}
+          onClick={openAddStaffModal}
         >
           <Plus size={16} />
-          Add Staff
+          {t('Add Staff')}
         </button>
       </div>
 
@@ -565,8 +613,36 @@ export function StaffPage() {
             </div>
 
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div className="serif" style={{ fontSize: 20, fontWeight: 700, marginBottom: 4 }}>
-                {s.name}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                <div className="serif" style={{ fontSize: 20, fontWeight: 700, marginBottom: 4 }}>
+                  {s.name}
+                </div>
+                <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    title={`Edit ${s.name}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      openEditStaffModal(s);
+                    }}
+                  >
+                    <Pen size={13} />
+                    {t('Edit')}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-danger-outline"
+                    title={`Remove ${s.name}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setDeleteTarget(s);
+                    }}
+                  >
+                    <Trash2 size={13} />
+                    {t('Remove')}
+                  </button>
+                </div>
               </div>
 
               <span className="badge badge-rose" style={{ marginBottom: 8 }}>
@@ -576,7 +652,7 @@ export function StaffPage() {
               </span>
 
               <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-muted)', marginBottom: 6 }}>
-                {s.hasLoginAccount ? 'Has login account' : 'No login account'}
+                {s.hasLoginAccount ? t('Has login account') : t('No login account')}
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--text-muted)' }}>
@@ -594,27 +670,76 @@ export function StaffPage() {
         ))}
       </div>
 
-      {/* Add New Staff Modal */}
+      {/* Remove Staff Confirmation Modal */}
       <Modal
-        open={addOpen}
-        onClose={() => setAddOpen(false)}
-        title="Add New Staff"
-        subtitle="Create a staff profile and clinic login account"
-        size="md"
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        title="Remove Staff"
+        subtitle="This removes the staff member from the StaffList."
+        size="sm"
         footer={
           <>
-            <button type="button" className="btn" onClick={() => setAddOpen(false)}>
-              Cancel
+            <button type="button" className="btn" onClick={() => setDeleteTarget(null)}>
+              {t('Cancel')}
             </button>
-            <button type="submit" form="add-staff-form" className="btn btn-lapeau-gradient">
-              Create Staff &amp; Account
+            <button
+              type="button"
+              className="btn btn-danger"
+              onClick={async () => {
+                if (!deleteTarget) return;
+                await services.staff.remove(deleteTarget.id);
+                const removedName = deleteTarget.name;
+                setDeleteTarget(null);
+                await loadData();
+                showToast(`Removed ${removedName}`);
+              }}
+            >
+              <Trash2 size={14} />
+              {t('Remove Staff')}
             </button>
           </>
         }
       >
-        <form id="add-staff-form" className="form-grid-2" onSubmit={handleAddStaff}>
+        <p style={{ margin: 0, fontSize: 13.5 }}>
+          Are you sure you want to remove <strong>{deleteTarget?.name}</strong>?
+        </p>
+      </Modal>
+
+      {/* Add / Edit Staff Modal */}
+      <Modal
+        open={addOpen}
+        onClose={() => {
+          setAddOpen(false);
+          setEditingStaff(null);
+        }}
+        title={editingStaff ? `Edit Staff · ${editingStaff.name}` : 'Add New Staff'}
+        subtitle={
+          editingStaff
+            ? 'Update staff profile, role, and commission rate'
+            : 'Create a staff profile and clinic login account'
+        }
+        size="md"
+        footer={
+          <>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                setAddOpen(false);
+                setEditingStaff(null);
+              }}
+            >
+              {t('Cancel')}
+            </button>
+            <button type="submit" form="add-staff-form" className="btn btn-lapeau-gradient">
+              {editingStaff ? t('Save Changes') : t('Create Staff & Account')}
+            </button>
+          </>
+        }
+      >
+        <form id="add-staff-form" className="form-grid-2" onSubmit={handleSaveStaff}>
           <div className="form-group">
-            <label>Full Name *</label>
+            <label>{t('Full Name *')}</label>
             <input
               className="input"
               required
@@ -624,7 +749,7 @@ export function StaffPage() {
             />
           </div>
           <div className="form-group">
-            <label>Specialization</label>
+            <label>{t('Specialization')}</label>
             <input
               className="input"
               placeholder="e.g. Plastic Surgeon, Dermatology"
@@ -633,7 +758,7 @@ export function StaffPage() {
             />
           </div>
           <div className="form-group">
-            <label>Login Phone *</label>
+            <label>{t('Login Phone *')}</label>
             <input
               className="input"
               type="tel"
@@ -644,7 +769,7 @@ export function StaffPage() {
             />
           </div>
           <div className="form-group">
-            <label>Email (Optional)</label>
+            <label>{t('Email (Optional)')}</label>
             <input
               className="input"
               type="email"
@@ -654,19 +779,23 @@ export function StaffPage() {
             />
           </div>
           <div className="form-group">
-            <label>Password * (min 10 chars)</label>
+            <label>
+              {editingStaff
+                ? t('New Password (optional, min 8 chars)')
+                : t('Password * (min 8 chars)')}
+            </label>
             <input
               className="input"
               type="password"
-              required
-              minLength={10}
-              placeholder="At least 10 characters"
+              required={!editingStaff}
+              minLength={8}
+              placeholder={editingStaff ? 'Leave blank to keep current' : 'At least 8 characters'}
               value={stPassword}
               onChange={(e) => setStPassword(e.target.value)}
             />
           </div>
           <div className="form-group">
-            <label>Role *</label>
+            <label>{t('Role *')}</label>
             <select
               className="select"
               value={stRole}
@@ -679,7 +808,7 @@ export function StaffPage() {
             </select>
           </div>
           <div className="form-group" style={{ gridColumn: '1 / -1' }}>
-            <label>Default Commission Rate (%)</label>
+            <label>{t('Default Commission Rate (%)')}</label>
             <input
               type="number"
               min="0"

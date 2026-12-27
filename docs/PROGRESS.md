@@ -2,7 +2,7 @@
 
 ## Current Status
 - **Active Branch:** `rebuild-v1`
-- **Completed:** Full reference theme, color tokens (`#F9FAFB` / `#E06C9C` / `#F7BAD4` / `#D9C2F0` / `#5C6927` / `#2563EB`), button variants, modals, and all 8 modules duplicated with left-sidebar navigation, English UI, `dd/mm/yyyy` dates, `10:00–20:00` hours, and USD/KHR currency.
+- **Completed:** Full reference theme, color tokens, English + Khmer bilingual UI (`LanguageContext`), `localStorage` mock persistence, Staff Management moved into Settings (with staff login & edit/delete), dedicated Checkout tab (USD/KHR split payments & change calculator), Patient Medical History & Notebook, Sessions tracker (Package Name / Service / Date / Doctor & Assistant / History), multi-session Services with per-session Package Contents & XLSX export/import, Inventory Management (box-to-unit tracking, FIFO batch numbers, product detail view, restock/usage log deletion, clickable Stock Value breakdown with Category/Subcategory pie chart), and Reports (Clinic Dashboard Daily/Weekly/Monthly views, COGS tab, and Financial Statement P&L tab).
 - **Next:** Supabase backend integration (`src/services/`)
 
 ---

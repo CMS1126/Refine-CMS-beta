@@ -6,7 +6,9 @@ import {
   DollarSign,
   Eye,
   Filter,
+  History,
   ImagePlus,
+  Layers,
   Pen,
   Pin,
   Plus,
@@ -16,20 +18,21 @@ import {
   User,
   WrapText,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ChargeInvoiceModal } from '../components/modals/ChargeInvoiceModal';
 import { DatePicker } from '../components/ui/DatePicker';
 import { Modal } from '../components/ui/Modal';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import { services } from '../services';
 import type { PatientOverviewRow } from '../services/types';
 import type {
   Gender,
   Patient,
   PatientNote,
-  PaymentMethod,
+  PatientPackage,
   PosTransaction,
   ServiceItem,
   StaffMember,
@@ -51,20 +54,10 @@ const TIME_SLOTS = [
   '19:00', '19:30', '20:00',
 ];
 
-function calcAgeFromDob(dob: string): string {
-  if (!dob) return '';
-  const d = new Date(dob);
-  if (Number.isNaN(d.getTime())) return '';
-  const today = new Date();
-  let age = today.getFullYear() - d.getFullYear();
-  const m = today.getMonth() - d.getMonth();
-  if (m < 0 || (m === 0 && today.getDate() < d.getDate())) age -= 1;
-  return age >= 0 ? String(age) : '';
-}
-
 export function PatientsPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { t } = useLanguage();
 
   const [rows, setRows] = useState<PatientOverviewRow[]>([]);
   const [staff, setStaff] = useState<StaffMember[]>([]);
@@ -81,14 +74,11 @@ export function PatientsPage() {
   const [regName, setRegName] = useState('');
   const [regPhone, setRegPhone] = useState('');
   const [regDob, setRegDob] = useState('');
-  const [regAge, setRegAge] = useState('');
   const [regGender, setRegGender] = useState<Gender>('Female');
   const [regSpecialist, setRegSpecialist] = useState('');
-  const [regTelegram, setRegTelegram] = useState('');
   const [regAddress, setRegAddress] = useState('');
   const [regAllergies, setRegAllergies] = useState('');
-  const [regPackage, setRegPackage] = useState(false);
-  const [regConsent, setRegConsent] = useState(true);
+  const [regConsent] = useState(true);
   const [regNotes, setRegNotes] = useState('');
   const [regPhotoName, setRegPhotoName] = useState('');
   const [regDate, setRegDate] = useState(getTodayIso());
@@ -118,12 +108,15 @@ export function PatientsPage() {
   const [selectedInvId, setSelectedInvId] = useState('');
   const [payMode, setPayMode] = useState<'full' | 'partial'>('full');
   const [payAmountUsd, setPayAmountUsd] = useState('0');
-  const [payReceivedBy, setPayReceivedBy] = useState('');
-  const [payDate, setPayDate] = useState(getTodayIso());
-  const [payMethod, setPayMethod] = useState<PaymentMethod>('aba');
 
   // Charge / Invoice Modal
   const [chargePatient, setChargePatient] = useState<Patient | null>(null);
+  const [editingInvoice, setEditingInvoice] = useState<PosTransaction | null>(null);
+
+  // Patient Sessions Modal
+  const [sessionsPatient, setSessionsPatient] = useState<Patient | null>(null);
+  const [sessionsList, setSessionsList] = useState<PatientPackage[]>([]);
+  const [expandedSessionPkgId, setExpandedSessionPkgId] = useState<string | null>(null);
 
   // Share Modal
   const [shareTarget, setShareTarget] = useState<{
@@ -194,13 +187,12 @@ export function PatientsPage() {
       dateOfBirth: regDob || undefined,
       gender: regGender,
       assignedSpecialistId: regSpecialist || undefined,
-      telegramChatId: regTelegram.trim() || undefined,
       address: regAddress.trim() || undefined,
       allergies: regAllergies
         .split(',')
         .map((s) => s.trim())
         .filter(Boolean),
-      isPackageMember: regPackage,
+      isPackageMember: false,
       consentSigned: regConsent,
       consentDate: regConsent ? regDate : undefined,
       notes: regNotes.trim() || undefined,
@@ -209,12 +201,9 @@ export function PatientsPage() {
     setRegName('');
     setRegPhone('');
     setRegDob('');
-    setRegAge('');
     setRegSpecialist('');
-    setRegTelegram('');
     setRegAddress('');
     setRegAllergies('');
-    setRegPackage(false);
     setRegNotes('');
     await loadData();
     showToast('Patient registered successfully');
@@ -295,11 +284,13 @@ export function PatientsPage() {
     setPendingInvoices(unpaid);
     const first = unpaid[0];
     setSelectedInvId(first?.id ?? '');
-    setPayMode('full');
-    setPayAmountUsd(first ? String(first.balanceDueUsd) : '0');
-    setPayReceivedBy(staff[0]?.name ?? user?.name ?? '');
-    setPayDate(getTodayIso());
-    setPayMethod('aba');
+    if (first?.requestedPartialUsd && first.requestedPartialUsd > 0) {
+      setPayMode('partial');
+      setPayAmountUsd(String(Math.min(first.balanceDueUsd, first.requestedPartialUsd)));
+    } else {
+      setPayMode('full');
+      setPayAmountUsd(first ? String(first.balanceDueUsd) : '0');
+    }
   };
 
   const selectedInvoice = useMemo(
@@ -307,27 +298,36 @@ export function PatientsPage() {
     [pendingInvoices, selectedInvId]
   );
 
-  const handleReceivePayment = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!selectedInvoice || !payReceivedBy) return;
-    const amount =
-      payMode === 'full'
-        ? selectedInvoice.balanceDueUsd
-        : Math.max(0, Number(payAmountUsd) || 0);
-    if (amount <= 0) return;
-    await services.patients.receivePayment(selectedInvoice.id, amount, payMethod, {
-      receivedBy: payReceivedBy,
-      date: payDate,
-    });
+  const handleGoToCheckout = async () => {
+    if (!selectedInvoice) return;
+    const partialAmt =
+      payMode === 'partial'
+        ? Math.min(selectedInvoice.balanceDueUsd, Math.max(0, Number(payAmountUsd) || 0))
+        : undefined;
+    await services.pos.setRequestedPartial(
+      selectedInvoice.id,
+      partialAmt && partialAmt > 0 ? partialAmt : undefined
+    );
+    const targetId = selectedInvoice.id;
     setPayPatient(null);
-    await loadData();
-    showToast(`Payment of ${formatUsd(amount)} recorded`);
+    navigate(`/checkout?invoice=${encodeURIComponent(targetId)}`);
   };
 
   const openShareModal = async (patient: Patient) => {
     const bundle = await services.patients.getDetailBundle(patient.id);
     const latestInvoice = bundle?.invoices[0] ?? null;
     setShareTarget({ patient, latestInvoice });
+  };
+
+  const openSessionsModal = async (patient: Patient) => {
+    setSessionsPatient(patient);
+    setExpandedSessionPkgId(null);
+    const [bundle, latestStaff] = await Promise.all([
+      services.patients.getDetailBundle(patient.id),
+      services.staff.listActive(),
+    ]);
+    setStaff(latestStaff);
+    setSessionsList(bundle?.packages ?? []);
   };
 
   const handleConfirmDeletePatient = async () => {
@@ -352,7 +352,7 @@ export function PatientsPage() {
                 <input
                   type="text"
                   className="search-input"
-                  placeholder="Search patients..."
+                  placeholder={t('Search patients...')}
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                 />
@@ -364,14 +364,14 @@ export function PatientsPage() {
                   className={`segmented-btn ${segment === 'all' ? 'active' : ''}`}
                   onClick={() => setSegment('all')}
                 >
-                  All ({rows.length})
+                  {t(`All (${rows.length})`)}
                 </button>
                 <button
                   type="button"
                   className={`segmented-btn ${segment === 'package' ? 'active-pkg' : ''}`}
                   onClick={() => setSegment('package')}
                 >
-                  Package ({packageCount})
+                  {t(`Package (${packageCount})`)}
                 </button>
               </div>
 
@@ -381,7 +381,7 @@ export function PatientsPage() {
                 onClick={() => setOnlyDue((v) => !v)}
               >
                 <Filter size={14} />
-                Due Balance
+                {t('Due Balance')}
               </button>
             </div>
 
@@ -394,7 +394,7 @@ export function PatientsPage() {
               }}
             >
               <Plus size={15} />
-              Register Patient
+              {t('Register Patient')}
             </button>
           </div>
         </div>
@@ -404,24 +404,24 @@ export function PatientsPage() {
         <div className="table-wrap">
           {loading ? (
             <div style={{ padding: 32, textAlign: 'center', color: 'var(--text-muted)' }}>
-              Loading patients...
+              {t('Loading patients...')}
             </div>
           ) : filteredRows.length === 0 ? (
             <div style={{ padding: 48, textAlign: 'center', color: 'var(--text-muted)' }}>
               <User size={48} style={{ color: '#d1d5db', marginBottom: 8 }} />
               <div style={{ fontWeight: 700, fontSize: 16, color: 'var(--text-primary)' }}>
-                No patients found matching your search criteria
+                {t('No patients found matching your search criteria')}
               </div>
             </div>
           ) : (
             <table className="table">
               <thead>
                 <tr>
-                  <th>Patient</th>
-                  <th>Contact</th>
-                  <th>Assigned Doctor(s)</th>
-                  <th>Date</th>
-                  <th style={{ textAlign: 'right' }}>Quick Actions</th>
+                  <th>{t('Patient')}</th>
+                  <th>{t('Contact')}</th>
+                  <th>{t('Assigned Doctor(s)')}</th>
+                  <th>{t('Date')}</th>
+                  <th style={{ textAlign: 'right' }}>{t('Quick Actions')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -511,7 +511,7 @@ export function PatientsPage() {
                             onClick={() => openNotesModal(patient)}
                           >
                             <BookOpen size={13} />
-                            Notes
+                            {t('Notes')}
                             {notesCount > 0 && (
                               <span className="pill-notes-count">{notesCount}</span>
                             )}
@@ -523,7 +523,7 @@ export function PatientsPage() {
                             onClick={() => openApptModal(patient)}
                           >
                             <Calendar size={13} />
-                            Appt
+                            {t('Appt')}
                           </button>
 
                           <button
@@ -534,7 +534,7 @@ export function PatientsPage() {
                             onClick={() => void openPayModal(patient, balanceDueUsd)}
                           >
                             <CreditCard size={13} />
-                            Bal: {formatUsd(balanceDueUsd)}
+                            {t('Bal:')} {formatUsd(balanceDueUsd)}
                           </button>
 
                           <button
@@ -543,7 +543,16 @@ export function PatientsPage() {
                             onClick={() => setChargePatient(patient)}
                           >
                             <DollarSign size={13} />
-                            Charge
+                            {t('Charge')}
+                          </button>
+
+                          <button
+                            type="button"
+                            className="btn pill-inv"
+                            onClick={() => void openSessionsModal(patient)}
+                          >
+                            <Layers size={13} />
+                            {t('Sessions')}
                           </button>
 
                           <button
@@ -552,7 +561,7 @@ export function PatientsPage() {
                             onClick={() => navigate(`/patient/${patient.id}?tab=invoices`)}
                           >
                             <WrapText size={13} />
-                            Inv History
+                            {t('Inv History')}
                           </button>
 
                           <button
@@ -561,7 +570,7 @@ export function PatientsPage() {
                             onClick={() => void openShareModal(patient)}
                           >
                             <Send size={13} />
-                            Share
+                            {t('Share')}
                           </button>
 
                           <span className="actions-divider" />
@@ -634,25 +643,8 @@ export function PatientsPage() {
             <label>Date of Birth</label>
             <DatePicker
               value={regDob}
-              onChange={(val) => {
-                setRegDob(val);
-                setRegAge(calcAgeFromDob(val));
-              }}
+              onChange={(val) => setRegDob(val)}
               placeholder="dd/mm/yyyy"
-            />
-          </div>
-
-          <div className="form-group">
-            <label htmlFor="reg-age">Calculated Age (years)</label>
-            <input
-              id="reg-age"
-              type="number"
-              min={0}
-              max={150}
-              className="input"
-              placeholder="Auto"
-              value={regAge}
-              onChange={(e) => setRegAge(e.target.value)}
             />
           </div>
 
@@ -664,17 +656,6 @@ export function PatientsPage() {
               placeholder="Enter phone number"
               value={regPhone}
               onChange={(e) => setRegPhone(e.target.value)}
-            />
-          </div>
-
-          <div className="form-group">
-            <label htmlFor="reg-tg">Telegram Chat ID</label>
-            <input
-              id="reg-tg"
-              className="input"
-              placeholder="e.g. 123456789"
-              value={regTelegram}
-              onChange={(e) => setRegTelegram(e.target.value)}
             />
           </div>
 
@@ -728,17 +709,6 @@ export function PatientsPage() {
           </div>
 
           <div className="form-group" style={{ gridColumn: '1 / -1' }}>
-            <label className="pkg-toggle-pill">
-              <input
-                type="checkbox"
-                checked={regPackage}
-                onChange={(e) => setRegPackage(e.target.checked)}
-              />
-              Package Member
-            </label>
-          </div>
-
-          <div className="form-group" style={{ gridColumn: '1 / -1' }}>
             <label htmlFor="reg-allergies">Allergies (comma separated)</label>
             <input
               id="reg-allergies"
@@ -777,15 +747,6 @@ export function PatientsPage() {
               />
             </label>
           </div>
-
-          <label className="checkbox-row" style={{ gridColumn: '1 / -1' }}>
-            <input
-              type="checkbox"
-              checked={regConsent}
-              onChange={(e) => setRegConsent(e.target.checked)}
-            />
-            Consent Form Signed
-          </label>
         </form>
       </Modal>
 
@@ -1105,38 +1066,62 @@ export function PatientsPage() {
         onClose={() => setPayPatient(null)}
         title="Receive Payment"
         subtitle={payPatient ? `Patient: ${payPatient.name}` : undefined}
-        size="sm"
+        size="md"
         footer={
           <>
+            {selectedInvoice && (
+              <button
+                type="button"
+                className="btn"
+                style={{
+                  marginRight: 'auto',
+                  color: '#dc2626',
+                  borderColor: '#fecaca',
+                  background: '#fef2f2',
+                }}
+                onClick={async () => {
+                  if (
+                    !window.confirm(
+                      `Cancel invoice ${selectedInvoice.receiptNumber}? Any deducted stock will be refilled.`
+                    )
+                  ) {
+                    return;
+                  }
+                  const num = selectedInvoice.receiptNumber;
+                  await services.patients.deleteInvoice(selectedInvoice.id);
+                  const remaining = pendingInvoices.filter(
+                    (inv) => inv.id !== selectedInvoice.id
+                  );
+                  setPendingInvoices(remaining);
+                  if (remaining.length > 0) {
+                    setSelectedInvId(remaining[0].id);
+                  } else {
+                    setPayPatient(null);
+                  }
+                  await loadData();
+                  showToast(`Cancelled ${num} & refilled stock`);
+                }}
+              >
+                <Trash2 size={14} />
+                {t('Cancel Invoice')}
+              </button>
+            )}
             <button type="button" className="btn" onClick={() => setPayPatient(null)}>
-              Cancel
+              {t('Cancel')}
             </button>
             <button
               type="button"
-              className="btn btn-blue-outline"
-              onClick={() => {
-                setPayPatient(null);
-                showToast('Invoice kept as pending');
-              }}
-            >
-              Save Invoice Only
-            </button>
-            <button
-              type="submit"
-              form="receive-pay-form"
               className="btn btn-blue"
-              disabled={!selectedInvoice || !payReceivedBy}
+              disabled={!selectedInvoice}
+              onClick={() => void handleGoToCheckout()}
             >
-              Receive Payment
+              <CreditCard size={14} />
+              {t('Checkout')}
             </button>
           </>
         }
       >
-        <form
-          id="receive-pay-form"
-          style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
-          onSubmit={handleReceivePayment}
-        >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div
             style={{
               background: '#eff6ff',
@@ -1149,18 +1134,57 @@ export function PatientsPage() {
             }}
           >
             <div>
-              <div style={{ fontSize: 11.5, color: '#1e40af', fontWeight: 600 }}>
-                Invoices: {selectedInvoice?.receiptNumber ?? 'None'}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, color: '#1e40af', fontWeight: 600 }}>
+                <span>Invoices: {selectedInvoice?.receiptNumber ?? 'None'}</span>
+                {selectedInvoice && (
+                  <button
+                    type="button"
+                    className="btn btn-icon btn-sm"
+                    title="Edit Invoice"
+                    style={{
+                      width: 22,
+                      height: 22,
+                      padding: 0,
+                      borderRadius: 6,
+                      background: '#dbeafe',
+                      borderColor: '#93c5fd',
+                      color: '#1d4ed8',
+                    }}
+                    onClick={() => {
+                      const pat = payPatient;
+                      const inv = selectedInvoice;
+                      setPayPatient(null);
+                      setEditingInvoice(inv);
+                      setChargePatient(pat);
+                    }}
+                  >
+                    <Pen size={11} />
+                  </button>
+                )}
               </div>
-              <div style={{ fontSize: 12, color: '#3b82f6' }}>Total Pending Amount</div>
+              <div style={{ fontSize: 12, color: '#3b82f6' }}>
+                {payMode === 'partial' && Number(payAmountUsd) > 0
+                  ? t('Amount to Collect This Time')
+                  : t('Remaining Balance Due')}
+              </div>
             </div>
             <div style={{ textAlign: 'right' }}>
-              <div style={{ fontSize: 20, fontWeight: 800, color: '#1d4ed8' }}>
-                {selectedInvoice ? formatUsd(selectedInvoice.balanceDueUsd) : '$0.00'}
+              <div className="mono" style={{ fontSize: 20, fontWeight: 800, color: '#1d4ed8' }}>
+                {selectedInvoice
+                  ? formatUsd(
+                      payMode === 'partial' && Number(payAmountUsd) > 0
+                        ? Math.min(selectedInvoice.balanceDueUsd, Number(payAmountUsd))
+                        : selectedInvoice.balanceDueUsd
+                    )
+                  : '$0.00'}
               </div>
               {selectedInvoice && (
-                <div style={{ fontSize: 11.5, color: '#64748b' }}>
-                  {formatKhr(selectedInvoice.balanceDueUsd * DEFAULT_KHR_RATE)}
+                <div className="mono" style={{ fontSize: 11.5, color: '#64748b' }}>
+                  {formatKhr(
+                    (payMode === 'partial' && Number(payAmountUsd) > 0
+                      ? Math.min(selectedInvoice.balanceDueUsd, Number(payAmountUsd))
+                      : selectedInvoice.balanceDueUsd) * DEFAULT_KHR_RATE
+                  )}
                 </div>
               )}
             </div>
@@ -1176,7 +1200,17 @@ export function PatientsPage() {
                 onChange={(e) => {
                   setSelectedInvId(e.target.value);
                   const found = pendingInvoices.find((i) => i.id === e.target.value);
-                  if (found) setPayAmountUsd(String(found.balanceDueUsd));
+                  if (found) {
+                    if (found.requestedPartialUsd && found.requestedPartialUsd > 0) {
+                      setPayMode('partial');
+                      setPayAmountUsd(
+                        String(Math.min(found.balanceDueUsd, found.requestedPartialUsd))
+                      );
+                    } else {
+                      setPayMode('full');
+                      setPayAmountUsd(String(found.balanceDueUsd));
+                    }
+                  }
                 }}
               >
                 {pendingInvoices.map((inv) => (
@@ -1188,83 +1222,125 @@ export function PatientsPage() {
             </div>
           )}
 
-          <div className="form-grid-2">
-            <label className="checkbox-row" style={{ padding: 10, border: '1px solid var(--border-color)', borderRadius: 10 }}>
-              <input
-                type="radio"
-                checked={payMode === 'full'}
-                onChange={() => {
+          {/* Partial / Installment Toggle & Amount */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <button
+              type="button"
+              className={`btn ${payMode === 'partial' ? 'btn-blue' : ''}`}
+              style={{ alignSelf: 'flex-start' }}
+              onClick={() => {
+                if (payMode === 'partial') {
                   setPayMode('full');
                   if (selectedInvoice) setPayAmountUsd(String(selectedInvoice.balanceDueUsd));
-                }}
-              />
-              Pay Full
-            </label>
-            <label className="checkbox-row" style={{ padding: 10, border: '1px solid var(--border-color)', borderRadius: 10 }}>
-              <input
-                type="radio"
-                checked={payMode === 'partial'}
-                onChange={() => setPayMode('partial')}
-              />
-              Partial / Installment
-            </label>
-          </div>
-
-          <div className="form-group">
-            <label htmlFor="rp-amt">Amount ($)</label>
-            <input
-              id="rp-amt"
-              type="number"
-              step="0.01"
-              min="0.01"
-              max={selectedInvoice?.balanceDueUsd}
-              readOnly={payMode === 'full'}
-              className="input mono"
-              value={payAmountUsd}
-              onChange={(e) => setPayAmountUsd(e.target.value)}
-            />
-          </div>
-
-          <div className="form-group">
-            <label htmlFor="rp-by">Received By *</label>
-            <select
-              id="rp-by"
-              className="select"
-              required
-              value={payReceivedBy}
-              onChange={(e) => setPayReceivedBy(e.target.value)}
+                } else {
+                  setPayMode('partial');
+                  setPayAmountUsd(
+                    selectedInvoice?.requestedPartialUsd
+                      ? String(selectedInvoice.requestedPartialUsd)
+                      : ''
+                  );
+                }
+              }}
             >
-              <option value="">-- Select Staff --</option>
-              {staff.map((s) => (
-                <option key={s.id} value={s.name}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
+              {payMode === 'partial'
+                ? t('Partial / Installment (Active — Click to collect full balance)')
+                : t('Partial / Installment')}
+            </button>
+
+            {payMode === 'partial' && (
+              <div className="form-group">
+                <label htmlFor="rp-amt">{t('Amount to Collect This Time ($)')}</label>
+                <input
+                  id="rp-amt"
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  max={selectedInvoice?.balanceDueUsd}
+                  className="input mono"
+                  placeholder={t('Enter amount front desk should collect...')}
+                  value={payAmountUsd}
+                  onChange={(e) => setPayAmountUsd(e.target.value)}
+                />
+              </div>
+            )}
           </div>
 
-          <div className="form-grid-2">
-            <div className="form-group">
-              <label>Payment Date *</label>
-              <DatePicker value={payDate} onChange={setPayDate} />
-            </div>
-            <div className="form-group">
-              <label htmlFor="rp-method">Payment Method</label>
-              <select
-                id="rp-method"
-                className="select"
-                value={payMethod}
-                onChange={(e) => setPayMethod(e.target.value as PaymentMethod)}
+          {/* Payment History */}
+          {selectedInvoice && (
+            <div
+              className="card"
+              style={{
+                padding: 12,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 8,
+                background: 'var(--bg-surface-subtle)',
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  fontSize: 12.5,
+                  fontWeight: 700,
+                }}
               >
-                <option value="aba">ABA</option>
-                <option value="acleda">ACLEDA</option>
-                <option value="wing">Wing</option>
-                <option value="cash">Cash</option>
-                <option value="other">Other</option>
-              </select>
+                <span>{t('Payment History')}</span>
+                <span className="mono" style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                  Total: {formatUsd(selectedInvoice.totalUsd)} · Paid:{' '}
+                  {formatUsd(selectedInvoice.paidUsd)} · Remaining:{' '}
+                  <span style={{ color: '#dc2626' }}>
+                    {formatUsd(selectedInvoice.balanceDueUsd)}
+                  </span>
+                </span>
+              </div>
+
+              {selectedInvoice.payments.length === 0 ? (
+                <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
+                  No payments recorded yet.
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  {selectedInvoice.payments.map((p, idx) => (
+                    <div
+                      key={idx}
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        padding: '6px 10px',
+                        borderRadius: 8,
+                        border: '1px solid var(--border-color)',
+                        background: 'var(--bg-surface)',
+                        fontSize: 12.5,
+                      }}
+                    >
+                      <div>
+                        <span className="mono" style={{ fontWeight: 600 }}>
+                          {formatDateDdMmYyyy(
+                            p.date ?? selectedInvoice.createdAt.slice(0, 10)
+                          )}
+                        </span>
+                        <span className="badge badge-neutral" style={{ marginLeft: 8 }}>
+                          {p.method.toUpperCase()}
+                        </span>
+                        {p.receivedBy && (
+                          <span style={{ marginLeft: 8, color: 'var(--text-muted)' }}>
+                            by {p.receivedBy}
+                          </span>
+                        )}
+                      </div>
+                      <strong className="mono" style={{ color: '#059669' }}>
+                        {formatUsd(p.amountUsd)}
+                      </strong>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
-          </div>
-        </form>
+          )}
+        </div>
       </Modal>
 
       {/* Share Latest Invoice Modal */}
@@ -1324,6 +1400,252 @@ export function PatientsPage() {
         )}
       </Modal>
 
+      {/* Patient Sessions Modal */}
+      <Modal
+        open={Boolean(sessionsPatient)}
+        onClose={() => setSessionsPatient(null)}
+        title={sessionsPatient ? `Sessions — ${sessionsPatient.name}` : 'Sessions'}
+        size="xl"
+        footer={
+          <button type="button" className="btn" onClick={() => setSessionsPatient(null)}>
+            {t('Close')}
+          </button>
+        }
+      >
+        {sessionsList.length === 0 ? (
+          <div style={{ textAlign: 'center', padding: 24, color: 'var(--text-muted)' }}>
+            {t('No multi-session packages for this patient yet.')}
+          </div>
+        ) : (
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>{t('Date')}</th>
+                  <th>{t('Package Name')}</th>
+                  <th>{t('Service')}</th>
+                  <th style={{ textAlign: 'center' }}>{t('Sessions Left')}</th>
+                  <th>{t('Doctor')}</th>
+                  <th>{t('Assistant')}</th>
+                  <th style={{ textAlign: 'right' }}>{t('Action')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {sessionsList.map((pkg) => {
+                  const history = pkg.deductionHistory ?? [];
+                  const isExpanded = expandedSessionPkgId === pkg.id;
+                  const arrowIdx = pkg.packageName.indexOf(' → ');
+                  const pkgTitle = arrowIdx !== -1 ? pkg.packageName.slice(0, arrowIdx) : '—';
+                  const srvTitle =
+                    arrowIdx !== -1 ? pkg.packageName.slice(arrowIdx + 3) : pkg.packageName;
+                  return (
+                    <Fragment key={pkg.id}>
+                      <tr>
+                        <td className="mono" style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
+                          {formatDateDdMmYyyy(pkg.purchasedAt)}
+                        </td>
+                        <td style={{ fontWeight: 600 }}>{pkgTitle}</td>
+                        <td style={{ fontWeight: 600 }}>{srvTitle}</td>
+                        <td style={{ textAlign: 'center' }}>
+                          <span
+                            className={`badge mono ${
+                              pkg.remainingSessions > 0 ? 'badge-teal' : 'badge-neutral'
+                            }`}
+                          >
+                            {pkg.remainingSessions} / {pkg.totalSessions}
+                          </span>
+                        </td>
+                        <td>
+                          <select
+                            className="select"
+                            style={{
+                              height: 'auto',
+                              padding: '5px 8px',
+                              lineHeight: 1.35,
+                              fontSize: 12.5,
+                              minWidth: 135,
+                            }}
+                            value={pkg.doctorName ?? ''}
+                            onChange={async (e) => {
+                              const doctorName = e.target.value;
+                              const updated = await services.patients.updatePackageStaff(pkg.id, {
+                                doctorName,
+                              });
+                              setSessionsList((prev) =>
+                                prev.map((p) => (p.id === pkg.id ? updated : p))
+                              );
+                            }}
+                          >
+                            <option value="">{t('-- Select Doctor --')}</option>
+                            {staff.map((s) => (
+                              <option key={s.id} value={s.name}>
+                                {s.name}
+                              </option>
+                            ))}
+                            {pkg.doctorName && !staff.some((s) => s.name === pkg.doctorName) && (
+                              <option value={pkg.doctorName}>{pkg.doctorName}</option>
+                            )}
+                          </select>
+                        </td>
+                        <td>
+                          <select
+                            className="select"
+                            style={{
+                              height: 'auto',
+                              padding: '5px 8px',
+                              lineHeight: 1.35,
+                              fontSize: 12.5,
+                              minWidth: 135,
+                            }}
+                            value={pkg.assistantName ?? ''}
+                            onChange={async (e) => {
+                              const assistantName = e.target.value;
+                              const updated = await services.patients.updatePackageStaff(pkg.id, {
+                                assistantName,
+                              });
+                              setSessionsList((prev) =>
+                                prev.map((p) => (p.id === pkg.id ? updated : p))
+                              );
+                            }}
+                          >
+                            <option value="">{t('-- Select Assistant --')}</option>
+                            {staff.map((s) => (
+                              <option key={s.id} value={s.name}>
+                                {s.name}
+                              </option>
+                            ))}
+                            {pkg.assistantName &&
+                              !staff.some((s) => s.name === pkg.assistantName) && (
+                                <option value={pkg.assistantName}>{pkg.assistantName}</option>
+                              )}
+                          </select>
+                        </td>
+                        <td style={{ textAlign: 'right' }}>
+                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                            <button
+                              type="button"
+                              className={`btn btn-sm ${isExpanded ? 'btn-blue-outline' : ''}`}
+                              onClick={() =>
+                                setExpandedSessionPkgId((prev) =>
+                                  prev === pkg.id ? null : pkg.id
+                                )
+                              }
+                              title="View session usage history"
+                            >
+                              <History size={12} />
+                              {t(`History${history.length > 0 ? ` (${history.length})` : ''}`)}
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-blue"
+                              disabled={pkg.remainingSessions <= 0}
+                              onClick={async () => {
+                                await services.patients.deductPackageSession(pkg.id, 1, {
+                                  deductedBy: user?.name,
+                                  doctorName: pkg.doctorName,
+                                  assistantName: pkg.assistantName,
+                                });
+                                if (sessionsPatient) {
+                                  const bundle = await services.patients.getDetailBundle(
+                                    sessionsPatient.id
+                                  );
+                                  setSessionsList(bundle?.packages ?? []);
+                                }
+                                showToast(`Deducted 1 session from ${pkg.packageName}`);
+                              }}
+                            >
+                              {t('-1 Deduct')}
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                      {isExpanded && (
+                        <tr>
+                          <td
+                            colSpan={7}
+                            style={{
+                              background: 'var(--bg-surface-subtle)',
+                              padding: '10px 14px',
+                            }}
+                          >
+                            <div
+                              style={{
+                                fontSize: 11.5,
+                                fontWeight: 700,
+                                color: 'var(--text-muted)',
+                                marginBottom: 6,
+                                textTransform: 'uppercase',
+                                letterSpacing: '0.04em',
+                              }}
+                            >
+                              {t('Visit & Deduction History')}
+                            </div>
+                            {history.length === 0 ? (
+                              <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
+                                {t('No sessions deducted yet.')}
+                              </div>
+                            ) : (
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                                {history.map((log) => (
+                                  <div
+                                    key={log.id}
+                                    style={{
+                                      display: 'flex',
+                                      justifyContent: 'space-between',
+                                      alignItems: 'center',
+                                      flexWrap: 'wrap',
+                                      gap: 8,
+                                      fontSize: 12.5,
+                                      padding: '5px 8px',
+                                      borderRadius: 6,
+                                      background: 'var(--bg-surface)',
+                                      border: '1px solid var(--border-color)',
+                                    }}
+                                  >
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                                      <span className="mono" style={{ fontWeight: 600 }}>
+                                        {formatDateDdMmYyyy(log.date)} · {log.time}
+                                      </span>
+                                      {log.doctorName && (
+                                        <span className="badge badge-neutral">
+                                          Doctor: {log.doctorName}
+                                        </span>
+                                      )}
+                                      {log.assistantName && (
+                                        <span className="badge badge-neutral">
+                                          Assistant: {log.assistantName}
+                                        </span>
+                                      )}
+                                      {log.deductedBy && (
+                                        <span style={{ color: 'var(--text-muted)', fontSize: 12 }}>
+                                          by {log.deductedBy}
+                                        </span>
+                                      )}
+                                    </div>
+                                    <div className="mono" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                                      <span style={{ color: '#dc2626', fontWeight: 600 }}>
+                                        -{log.sessionsDeducted}
+                                      </span>
+                                      <span style={{ color: 'var(--text-muted)', fontSize: 12 }}>
+                                        ({log.remainingAfter} / {pkg.totalSessions} left)
+                                      </span>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Modal>
+
       {/* Delete Patient Confirmation */}
       <Modal
         open={Boolean(deleteTarget)}
@@ -1351,8 +1673,12 @@ export function PatientsPage() {
 
       <ChargeInvoiceModal
         open={Boolean(chargePatient)}
-        onClose={() => setChargePatient(null)}
+        onClose={() => {
+          setChargePatient(null);
+          setEditingInvoice(null);
+        }}
         patient={chargePatient}
+        editingInvoice={editingInvoice}
         staff={staff}
         catalog={catalog}
         receivedByName={user?.name ?? 'Staff'}

@@ -14,7 +14,7 @@ Internal clinic management and POS web app for **Refine Aesthetics**.
 3. **New patients use ONE `Name` field** — no first/last name split.
 4. **Currency:** **USD (`$`)** and **KHR (`៛` / `Riel`)** (configurable per invoice/POS checkout).
 5. **Date format:** `dd/mm/yyyy` for display (internal storage `YYYY-MM-DD`).
-6. **Language:** English only.
+6. **Language:** English and Khmer (switchable).
 7. **Business hours:** `10:00` to `20:00`.
 8. **Mock data only** for now — never commit real patient data, secrets, or `.env` files.
 
