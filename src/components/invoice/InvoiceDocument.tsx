@@ -1,5 +1,7 @@
 import { Heart, Shield, Sparkles, Star, Stethoscope } from 'lucide-react';
+import { mockCatalog } from '../../services/mock/seed';
 import type { ClinicSettings, PosTransaction } from '../../types/clinic';
+import { appliesToSessionCount, getNormalizedDiscount } from '../../utils/discounts';
 import {
   DEFAULT_KHR_RATE,
   formatDateDdMmYyyy,
@@ -293,14 +295,47 @@ export function InvoiceDocument({ settings, tx, currency, compact = false, patie
           <tbody style={{ fontSize: compact ? 10 : 11 }}>
             {tx.items.map((item, i) => {
               const rowTotal = item.unitPriceUsd * item.quantity;
+              const matchedSrv =
+                mockCatalog.find((s) => s.id === item.serviceId) ??
+                mockCatalog.find((s) => s.name === item.name);
+              const srvDisc = matchedSrv ? getNormalizedDiscount(matchedSrv) : undefined;
+              const itemSess = item.purchasedSessions ?? item.sessions ?? 1;
+              const bonusRewards =
+                srvDisc?.scheme === 'bonus_sessions' &&
+                appliesToSessionCount(srvDisc, itemSess) &&
+                itemSess >= (srvDisc.buySessions ?? 1) &&
+                srvDisc.bonusRewards &&
+                srvDisc.bonusRewards.length > 0
+                  ? srvDisc.bonusRewards
+                  : [];
               return (
                 <tr key={i} style={{ borderBottom: '1px solid #e2e8f0' }}>
                   <td style={{ fontWeight: 600, padding: '3px 4px' }}>
                     <span>{item.name}</span>
-                    {item.sessions && item.sessions > 1 && (
-                      <span style={{ fontSize: compact ? 9 : 10, fontWeight: 400, color: '#64748b', marginLeft: 6 }}>
-                        ({item.sessions} Sessions)
+                    {(itemSess > 1 || bonusRewards.length > 0) && (
+                      <span style={{ fontSize: compact ? 9 : 10, fontWeight: 400, color: '#64748b', marginLeft: 5 }}>
+                        {itemSess} {itemSess === 1 ? 'session' : 'sessions'}
                       </span>
+                    )}
+                    {bonusRewards.length > 0 ? (
+                      <span style={{ fontSize: compact ? 8.5 : 9.5, fontWeight: 500, color: '#059669', marginLeft: 6 }}>
+                        (Free:{' '}
+                        {bonusRewards
+                          .map(
+                            (r) =>
+                              `${r.itemName} ${r.qty * item.quantity} ${
+                                r.kind === 'service' ? (r.qty * item.quantity === 1 ? 'session' : 'sessions') : 'qty'
+                              }`
+                          )
+                          .join(', ')}
+                        )
+                      </span>
+                    ) : (
+                      item.note && (
+                        <div style={{ fontSize: compact ? 8.5 : 9.5, fontWeight: 400, color: '#059669', marginTop: 1 }}>
+                          {item.note}
+                        </div>
+                      )
                     )}
                   </td>
                   <td className="mono" style={{ textAlign: 'center', padding: '3px 4px' }}>{item.quantity}</td>

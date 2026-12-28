@@ -364,6 +364,15 @@ export function PatientNotebookModal({
           onClose={() => setPreviewPhoto(null)}
           title={t('Photo Preview')}
           size="lg"
+          footer={
+            <a
+              href={previewPhoto}
+              download="patient-note-photo"
+              className="btn btn-primary"
+            >
+              {t('Download Original')}
+            </a>
+          }
         >
           <img
             src={previewPhoto}

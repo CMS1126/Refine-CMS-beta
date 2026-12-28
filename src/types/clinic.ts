@@ -197,6 +197,17 @@ export interface ServiceDiscount {
   buySessions?: number;
   /** For bonus_sessions: number of free bonus sessions added */
   bonusSessions?: number;
+  /** Optional free service/package ID if bonus is a different service */
+  bonusServiceId?: string;
+  bonusServiceName?: string;
+  /** Multiple free rewards (services or inventory items) when buying >= buySessions */
+  bonusRewards?: Array<{
+    id: string;
+    kind: 'service' | 'inventory';
+    itemId: string;
+    itemName: string;
+    qty: number;
+  }>;
   /** Empty / undefined means applies to all session tiers; otherwise specific session counts */
   applicableSessions?: number[];
   /** Ongoing if false/omitted; date-bounded if true */

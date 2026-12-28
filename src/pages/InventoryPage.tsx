@@ -72,6 +72,10 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
   const [discVal, setDiscVal] = useState('10');
   const [discBuySess, setDiscBuySess] = useState('3');
   const [discBonusSess, setDiscBonusSess] = useState('1');
+  const [discBonusRewards, setDiscBonusRewards] = useState<NonNullable<ServiceDiscount['bonusRewards']>>([]);
+  const [rewardKind, setRewardKind] = useState<'service' | 'inventory'>('service');
+  const [rewardItemId, setRewardItemId] = useState('');
+  const [rewardQty, setRewardQty] = useState('1');
   const [discSessionsScope, setDiscSessionsScope] = useState<number[]>([]);
   const [discHasDates, setDiscHasDates] = useState(false);
   const [discStart, setDiscStart] = useState('');
@@ -429,6 +433,10 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
       setDiscVal(String(existing.value ?? 10));
       setDiscBuySess(String(existing.buySessions ?? 3));
       setDiscBonusSess(String(existing.bonusSessions ?? 1));
+      setDiscBonusRewards(existing.bonusRewards ?? []);
+      setRewardKind('service');
+      setRewardItemId('');
+      setRewardQty('1');
       setDiscSessionsScope(existing.applicableSessions ?? []);
       setDiscHasDates(Boolean(existing.hasDateRange));
       setDiscStart(existing.startDate ?? getTodayIso());
@@ -443,6 +451,10 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
           : '1'
       );
       setDiscBonusSess('1');
+      setDiscBonusRewards([]);
+      setRewardKind('service');
+      setRewardItemId('');
+      setRewardQty('1');
       setDiscSessionsScope([]);
       setDiscHasDates(false);
       setDiscStart(getTodayIso());
@@ -457,8 +469,11 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
       title: discTitle.trim() || undefined,
       value: Math.max(0, Number(discVal) || 0),
       buySessions: discScheme === 'bonus_sessions' ? Math.max(1, Number(discBuySess) || 1) : undefined,
-      bonusSessions:
-        discScheme === 'bonus_sessions' ? Math.max(1, Number(discBonusSess) || 1) : undefined,
+      bonusSessions: undefined,
+      bonusRewards:
+        discScheme === 'bonus_sessions' && discBonusRewards.length > 0
+          ? discBonusRewards
+          : undefined,
       applicableSessions: discSessionsScope.length > 0 ? [...discSessionsScope] : undefined,
       hasDateRange: discHasDates,
       startDate: discHasDates ? discStart || undefined : undefined,
@@ -470,6 +485,7 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
     discVal,
     discBuySess,
     discBonusSess,
+    discBonusRewards,
     discSessionsScope,
     discHasDates,
     discStart,
@@ -1607,7 +1623,7 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
           onClose={() => setDiscTarget(null)}
           title="Service Discount"
           subtitle={discTarget ? `${discTarget.name} (${discTarget.category})` : undefined}
-          size="md"
+          size="xl"
           footer={
             <>
               {discTarget && getNormalizedDiscount(discTarget) && (
@@ -1716,36 +1732,20 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
                 </div>
               </div>
 
-              {/* 2. Scheme Value + Quick Presets */}
+              {/* 2. Scheme Value */}
               {discScheme === 'percent' && (
                 <div className="form-group">
-                  <label>{t('Discount Percentage (%)')}</label>
-                  <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                    <input
-                      type="number"
-                      min="1"
-                      max="100"
-                      step="0.5"
-                      className="input mono"
-                      style={{ width: 120, fontWeight: 700 }}
-                      value={discVal}
-                      onChange={(e) => setDiscVal(e.target.value)}
-                    />
-                    <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
-                      {[5, 10, 15, 20, 25, 30, 50].map((p) => (
-                        <button
-                          key={p}
-                          type="button"
-                          className={`btn btn-sm mono ${
-                            Number(discVal) === p ? 'btn-blue' : ''
-                          }`}
-                          onClick={() => setDiscVal(String(p))}
-                        >
-                          {p}%
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+                  <label>{t('Discount Percentage')}</label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="100"
+                    step="0.5"
+                    className="input mono"
+                    style={{ width: 160, fontWeight: 700, fontSize: 15 }}
+                    value={discVal}
+                    onChange={(e) => setDiscVal(e.target.value)}
+                  />
                 </div>
               )}
 
@@ -1801,7 +1801,7 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
               )}
 
               {discScheme === 'bonus_sessions' && (
-                <div className="form-grid-2">
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                   <div className="form-group">
                     <label>{t('Minimum Sessions Bought')}</label>
                     <input
@@ -1809,40 +1809,143 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
                       min="1"
                       max="50"
                       className="input mono"
+                      style={{ maxWidth: 200 }}
                       value={discBuySess}
                       onChange={(e) => setDiscBuySess(e.target.value)}
                     />
                   </div>
-                  <div className="form-group">
-                    <label>{t('Free Bonus Sessions Added (+)')}</label>
-                    <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+
+                  {/* Multi-Reward Picker (Services + Inventory) */}
+                  <div
+                    style={{
+                      padding: 12,
+                      borderRadius: 10,
+                      border: '1px solid var(--border-color)',
+                      background: 'var(--bg-surface-subtle)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 10,
+                    }}
+                  >
+                    <strong style={{ fontSize: 12.5 }}>{t('Free Services or Inventory Products')}</strong>
+                    <div style={{ display: 'grid', gridTemplateColumns: '130px 1fr 80px auto', gap: 8, alignItems: 'center' }}>
+                      <select
+                        className="select"
+                        value={rewardKind}
+                        onChange={(e) => {
+                          setRewardKind(e.target.value as 'service' | 'inventory');
+                          setRewardItemId('');
+                        }}
+                      >
+                        <option value="service">Service</option>
+                        <option value="inventory">Inventory</option>
+                      </select>
+                      <select
+                        className="select"
+                        value={rewardItemId}
+                        onChange={(e) => setRewardItemId(e.target.value)}
+                      >
+                        <option value="">
+                          {rewardKind === 'service' ? 'Select service...' : 'Select inventory item...'}
+                        </option>
+                        {rewardKind === 'service'
+                          ? catalog
+                              .slice()
+                              .sort((a, b) => a.name.localeCompare(b.name))
+                              .map((c) => (
+                                <option key={c.id} value={c.id}>
+                                  {c.name} ({c.category})
+                                </option>
+                              ))
+                          : inventory
+                              .slice()
+                              .sort((a, b) => a.name.localeCompare(b.name))
+                              .map((inv) => (
+                                <option key={inv.id} value={inv.id}>
+                                  {inv.name} (Stock: {inv.stockQty} {inv.unit})
+                                </option>
+                              ))}
+                      </select>
                       <input
                         type="number"
                         min="1"
-                        max="20"
                         className="input mono"
-                        style={{ width: 90 }}
-                        value={discBonusSess}
-                        onChange={(e) => setDiscBonusSess(e.target.value)}
+                        placeholder="Qty"
+                        value={rewardQty}
+                        onChange={(e) => setRewardQty(e.target.value)}
                       />
-                      {[1, 2, 3].map((b) => (
-                        <button
-                          key={b}
-                          type="button"
-                          className={`btn btn-sm mono ${
-                            Number(discBonusSess) === b ? 'btn-blue' : ''
-                          }`}
-                          onClick={() => setDiscBonusSess(String(b))}
-                        >
-                          +{b}
-                        </button>
-                      ))}
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-primary"
+                        disabled={!rewardItemId}
+                        onClick={() => {
+                          const itemName =
+                            rewardKind === 'service'
+                              ? catalog.find((c) => c.id === rewardItemId)?.name
+                              : inventory.find((i) => i.id === rewardItemId)?.name;
+                          if (!itemName) return;
+                          setDiscBonusRewards((prev) => [
+                            ...prev,
+                            {
+                              id: `rew-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                              kind: rewardKind,
+                              itemId: rewardItemId,
+                              itemName,
+                              qty: Math.max(1, Number(rewardQty) || 1),
+                            },
+                          ]);
+                          setRewardItemId('');
+                          setRewardQty('1');
+                        }}
+                      >
+                        <Plus size={13} />
+                        Add
+                      </button>
                     </div>
+
+                    {discBonusRewards.length > 0 && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                        {discBonusRewards.map((r) => (
+                          <div
+                            key={r.id}
+                            style={{
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              alignItems: 'center',
+                              padding: '6px 10px',
+                              borderRadius: 8,
+                              background: 'var(--bg-surface)',
+                              border: '1px solid var(--border-color)',
+                              fontSize: 12.5,
+                            }}
+                          >
+                            <div>
+                              <span className={`badge ${r.kind === 'service' ? 'badge-info' : 'badge-warning'}`} style={{ marginRight: 8, fontSize: 10.5 }}>
+                                {r.kind === 'service' ? 'Service' : 'Inventory'}
+                              </span>
+                              <strong>{r.itemName}</strong>
+                              <span className="mono" style={{ marginLeft: 8, color: '#059669', fontWeight: 700 }}>
+                                × {r.qty} {r.kind === 'service' ? (r.qty === 1 ? 'session' : 'sessions') : 'qty'}
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-danger-outline"
+                              onClick={() =>
+                                setDiscBonusRewards((prev) => prev.filter((x) => x.id !== r.id))
+                              }
+                            >
+                              <Trash2 size={12} />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
 
-              {/* 3. Promo Title + Quick Tags */}
+              {/* 3. Promo Title */}
               <div className="form-group">
                 <label>{t('Promo / Campaign Label (Optional)')}</label>
                 <input
@@ -1851,21 +1954,6 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
                   value={discTitle}
                   onChange={(e) => setDiscTitle(e.target.value)}
                 />
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 4 }}>
-                  {['Holiday Promo', 'VIP Member', 'Flash Sale', 'New Client', 'Seasonal Offer'].map(
-                    (tag) => (
-                      <button
-                        key={tag}
-                        type="button"
-                        className="btn btn-sm"
-                        style={{ fontSize: 11.5, height: 24, padding: '0 8px' }}
-                        onClick={() => setDiscTitle(tag)}
-                      >
-                        {tag}
-                      </button>
-                    )
-                  )}
-                </div>
               </div>
 
               {/* 4. Applicable Session Tiers (only when service has multiple tiers) */}
@@ -1916,7 +2004,7 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
                 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-                  <strong style={{ fontSize: 12.5 }}>{t('Schedule & Validity')}</strong>
+                  <strong style={{ fontSize: 13 }}>{t('Promotion Period')}</strong>
                   <div className="segmented">
                     <button
                       type="button"
@@ -2057,6 +2145,18 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
                           <strong>{formatUsd(tier.priceUsd)}</strong>
                           <span style={{ color: '#047857', fontWeight: 700, marginLeft: 8 }}>
                             → {tier.sessions + preview.bonusSessions} Sessions (+{preview.bonusSessions} Free)
+                          </span>
+                        </span>
+                      ) : preview.isActive &&
+                        draftDiscountObject.bonusRewards &&
+                        draftDiscountObject.bonusRewards.length > 0 ? (
+                        <span style={{ textAlign: 'right' }}>
+                          <strong>{formatUsd(tier.priceUsd)}</strong>
+                          <span style={{ color: '#047857', fontWeight: 700, marginLeft: 8, fontSize: 11.5 }}>
+                            → Free:{' '}
+                            {draftDiscountObject.bonusRewards
+                              .map((r) => `${r.itemName} (${r.qty}${r.kind === 'service' ? 's' : 'x'})`)
+                              .join(', ')}
                           </span>
                         </span>
                       ) : (

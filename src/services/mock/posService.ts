@@ -3,6 +3,7 @@ import type {
   PackageDeductionLog,
   PosTransaction,
 } from '../../types/clinic';
+import { appliesToSessionCount, getDiscountStatus, getNormalizedDiscount } from '../../utils/discounts';
 import { getTodayIso } from '../../utils/format';
 import type { CreateCheckoutInput, IPosService } from '../types';
 import { deductFromBatches } from './inventoryService';
@@ -160,6 +161,53 @@ export function deductInventoryForTransaction(
         invChanged = true;
       }
 
+      // 2b. Promotional bonusRewards inventory deduction (Buy X Free Y)
+      const disc = getNormalizedDiscount(srv);
+      if (
+        disc &&
+        disc.scheme === 'bonus_sessions' &&
+        getDiscountStatus(disc, txDate) === 'active' &&
+        appliesToSessionCount(disc, targetSess) &&
+        targetSess >= (disc.buySessions ?? 1) &&
+        disc.bonusRewards &&
+        disc.bonusRewards.length > 0
+      ) {
+        for (const rew of disc.bonusRewards) {
+          if (rew.kind === 'inventory') {
+            recordInventoryDeduction(rew.itemId, rew.qty * item.quantity, {
+              sourceType: 'service_bundle',
+              sourceName: `${srv.name} (Promo Free)`,
+              invoiceNumber: tx.receiptNumber,
+              patientName: tx.patientName,
+              date: txDate,
+              time: txTime,
+              staffName: staffName ?? tx.receivedBy,
+            });
+            invChanged = true;
+          } else if (rew.kind === 'service') {
+            const freeSrv = mockCatalog.find((s) => s.id === rew.itemId);
+            if (freeSrv) {
+              const freeInvBundles: BundledInventoryEntry[] =
+                freeSrv.bundledInventory && freeSrv.bundledInventory.length > 0
+                  ? freeSrv.bundledInventory
+                  : (freeSrv.bundledInventoryIds ?? []).map((id) => ({ inventoryId: id, qty: 1 }));
+              for (const fb of freeInvBundles) {
+                recordInventoryDeduction(fb.inventoryId, fb.qty * rew.qty * item.quantity, {
+                  sourceType: 'service_bundle',
+                  sourceName: `${srv.name} → Free ${freeSrv.name}`,
+                  invoiceNumber: tx.receiptNumber,
+                  patientName: tx.patientName,
+                  date: txDate,
+                  time: txTime,
+                  staffName: staffName ?? tx.receivedBy,
+                });
+                invChanged = true;
+              }
+            }
+          }
+        }
+      }
+
       const srvBundles = tierHasCustom
         ? matchedTier.bundledServices ?? []
         : srv.bundledServices && srv.bundledServices.length > 0
@@ -255,7 +303,9 @@ function syncPackagesForTransaction(
   };
 
   for (const item of tx.items) {
-    const srv = mockCatalog.find((s) => s.id === item.serviceId);
+    const srv =
+      mockCatalog.find((s) => s.id === item.serviceId) ??
+      mockCatalog.find((s) => s.name === item.name);
     if (srv) {
       const targetSess = Math.max(1, Math.round(item.purchasedSessions ?? item.sessions ?? 1));
       const matchedTier = srv.sessionTiers?.find((t) => t.sessions === targetSess);
@@ -281,6 +331,28 @@ function syncPackagesForTransaction(
           item.sessions * item.quantity,
           Math.max(0, item.unitPriceUsd * item.quantity - (item.itemDiscountUsd ?? 0))
         );
+      }
+
+      // Promotional bonusRewards service sessions (Buy X Free Y)
+      const disc = getNormalizedDiscount(srv);
+      if (
+        disc &&
+        disc.scheme === 'bonus_sessions' &&
+        getDiscountStatus(disc, txDate) === 'active' &&
+        appliesToSessionCount(disc, targetSess) &&
+        targetSess >= (disc.buySessions ?? 1) &&
+        disc.bonusRewards &&
+        disc.bonusRewards.length > 0
+      ) {
+        const promoLabel = disc.title?.trim();
+        for (const rew of disc.bonusRewards) {
+          if (rew.kind === 'service') {
+            const pkgName = promoLabel
+              ? `${promoLabel} → ${rew.itemName}`
+              : `${srv.name} → ${rew.itemName}`;
+            addPkg(pkgName, rew.qty * item.quantity, 0);
+          }
+        }
       }
     } else if (item.sessions && item.sessions > 1) {
       addPkg(

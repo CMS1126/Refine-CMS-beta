@@ -96,7 +96,8 @@ export function PatientsPage() {
   const [noteDate, setNoteDate] = useState(getTodayIso());
   const [noteTitle, setNoteTitle] = useState('');
   const [newNoteText, setNewNoteText] = useState('');
-  const [noteAttachName, setNoteAttachName] = useState('');
+  const [noteAttachPhotos, setNoteAttachPhotos] = useState<string[]>([]);
+  const [previewNotePhoto, setPreviewNotePhoto] = useState<string | null>(null);
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
 
   // Quick Appointment Modal
@@ -241,6 +242,7 @@ export function PatientsPage() {
     setEditingNoteId(null);
     setNoteTitle('');
     setNewNoteText('');
+    setNoteAttachPhotos([]);
     setNoteDate(getTodayIso());
     const notes = await services.patients.listNotes(patient.id);
     setNotesList(notes);
@@ -254,6 +256,7 @@ export function PatientsPage() {
         title: noteTitle.trim() || undefined,
         content: newNoteText.trim(),
         date: noteDate,
+        photos: noteAttachPhotos,
       });
     } else {
       await services.patients.addNote(
@@ -261,11 +264,14 @@ export function PatientsPage() {
         newNoteText.trim(),
         user?.name ?? 'Staff',
         noteTitle.trim() || undefined,
-        noteDate
+        noteDate,
+        undefined,
+        noteAttachPhotos
       );
     }
     setNoteTitle('');
     setNewNoteText('');
+    setNoteAttachPhotos([]);
     setEditingNoteId(null);
     setShowAddNoteForm(false);
     const updated = await services.patients.listNotes(notesPatient.id);
@@ -368,6 +374,29 @@ export function PatientsPage() {
   return (
     <div className="patients-page">
       {toast && <div className="toast-banner">{toast}</div>}
+      {previewNotePhoto && (
+        <Modal
+          open={Boolean(previewNotePhoto)}
+          onClose={() => setPreviewNotePhoto(null)}
+          title="Photo Preview"
+          size="lg"
+          footer={
+            <a
+              href={previewNotePhoto}
+              download="patient-note-photo"
+              className="btn btn-primary"
+            >
+              Download Original
+            </a>
+          }
+        >
+          <img
+            src={previewNotePhoto}
+            alt="Full preview"
+            style={{ width: '100%', maxHeight: '75vh', objectFit: 'contain', borderRadius: 8, display: 'block' }}
+          />
+        </Modal>
+      )}
 
       <div className="card">
         <div className="card-body">
@@ -906,14 +935,69 @@ export function PatientsPage() {
                 }}
               >
                 <ImagePlus size={15} />
-                {noteAttachName || 'Click to upload image or file'}
+                {noteAttachPhotos.length > 0
+                  ? `${noteAttachPhotos.length} photo(s) attached — click to add more`
+                  : 'Click to upload image(s)'}
                 <input
                   type="file"
-                  accept="image/*,.pdf"
+                  accept="image/*"
+                  multiple
                   style={{ display: 'none' }}
-                  onChange={(e) => setNoteAttachName(e.target.files?.[0]?.name ?? '')}
+                  onChange={(e) => {
+                    const files = Array.from(e.target.files ?? []);
+                    for (const file of files) {
+                      const reader = new FileReader();
+                      reader.onload = () => {
+                        if (typeof reader.result === 'string') {
+                          setNoteAttachPhotos((prev) => [...prev, reader.result as string]);
+                        }
+                      };
+                      reader.readAsDataURL(file);
+                    }
+                    e.target.value = '';
+                  }}
                 />
               </label>
+              {noteAttachPhotos.length > 0 && (
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+                  {noteAttachPhotos.map((src, idx) => (
+                    <div key={idx} style={{ position: 'relative', width: 64, height: 64 }}>
+                      <img
+                        src={src}
+                        alt={`Attachment ${idx + 1}`}
+                        style={{
+                          width: 64,
+                          height: 64,
+                          objectFit: 'cover',
+                          borderRadius: 8,
+                          border: '1px solid var(--border-color)',
+                        }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setNoteAttachPhotos((prev) => prev.filter((_, i) => i !== idx))}
+                        style={{
+                          position: 'absolute',
+                          top: -6,
+                          right: -6,
+                          width: 18,
+                          height: 18,
+                          borderRadius: '50%',
+                          border: 'none',
+                          background: '#ef4444',
+                          color: '#fff',
+                          fontSize: 11,
+                          cursor: 'pointer',
+                          lineHeight: '18px',
+                          padding: 0,
+                        }}
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
               <button
@@ -985,6 +1069,26 @@ export function PatientsPage() {
                 >
                   {n.content}
                 </div>
+                {n.photos && n.photos.length > 0 && (
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
+                    {n.photos.map((src, idx) => (
+                      <img
+                        key={idx}
+                        src={src}
+                        alt={`Note photo ${idx + 1}`}
+                        onClick={() => setPreviewNotePhoto(src)}
+                        style={{
+                          width: 72,
+                          height: 72,
+                          objectFit: 'cover',
+                          borderRadius: 8,
+                          border: '1px solid var(--border-color)',
+                          cursor: 'pointer',
+                        }}
+                      />
+                    ))}
+                  </div>
+                )}
                 <div style={{ display: 'flex', gap: 8 }}>
                   <button
                     type="button"
@@ -1006,6 +1110,7 @@ export function PatientsPage() {
                       setNoteDate(n.date);
                       setNoteTitle(n.title ?? '');
                       setNewNoteText(n.content);
+                      setNoteAttachPhotos(n.photos ?? []);
                       setShowAddNoteForm(true);
                     }}
                   >

@@ -709,6 +709,19 @@ export function ChargeInvoiceModal({
                               }
                               if (calc.bonusSessions > 0) {
                                 noteParts.push(`+${calc.bonusSessions} Free`);
+                              }
+                              const discObj = getNormalizedDiscount(selectedSrv);
+                              if (
+                                calc.isActive &&
+                                discObj?.scheme === 'bonus_sessions' &&
+                                discObj.bonusRewards &&
+                                discObj.bonusRewards.length > 0
+                              ) {
+                                noteParts.push(
+                                  `Free: ${discObj.bonusRewards
+                                    .map((r) => `${r.itemName} (${r.qty}${r.kind === 'service' ? 's' : 'x'})`)
+                                    .join(', ')}`
+                                );
                               } else if (calc.isActive && disc?.title) {
                                 noteParts.push(disc.title);
                               }
@@ -769,6 +782,19 @@ export function ChargeInvoiceModal({
                                 ];
                                 if (calc.bonusSessions > 0) {
                                   noteParts.push(`+${calc.bonusSessions} Free`);
+                                }
+                                const discObj = getNormalizedDiscount(selectedSrv);
+                                if (
+                                  calc.isActive &&
+                                  discObj?.scheme === 'bonus_sessions' &&
+                                  discObj.bonusRewards &&
+                                  discObj.bonusRewards.length > 0
+                                ) {
+                                  noteParts.push(
+                                    `Free: ${discObj.bonusRewards
+                                      .map((r) => `${r.itemName} (${r.qty}${r.kind === 'service' ? 's' : 'x'})`)
+                                      .join(', ')}`
+                                  );
                                 } else if (calc.isActive && disc?.title) {
                                   noteParts.push(disc.title);
                                 }

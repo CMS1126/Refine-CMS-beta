@@ -1539,6 +1539,15 @@ export function PatientDetailPage() {
           onClose={() => setPreviewNotePhoto(null)}
           title="Photo Preview"
           size="lg"
+          footer={
+            <a
+              href={previewNotePhoto}
+              download="patient-note-photo"
+              className="btn btn-primary"
+            >
+              Download Original
+            </a>
+          }
         >
           <img
             src={previewNotePhoto}

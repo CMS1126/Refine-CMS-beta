@@ -50,7 +50,11 @@ export function getDiscountStatus(
 ): DiscountStatus {
   if (!disc || !disc.active) return 'none';
   if (disc.scheme !== 'bonus_sessions' && disc.value <= 0) return 'none';
-  if (disc.scheme === 'bonus_sessions' && (!disc.bonusSessions || disc.bonusSessions <= 0)) {
+  if (
+    disc.scheme === 'bonus_sessions' &&
+    (!disc.bonusSessions || disc.bonusSessions <= 0) &&
+    (!disc.bonusRewards || disc.bonusRewards.length === 0)
+  ) {
     return 'none';
   }
   if (disc.hasDateRange) {
@@ -142,15 +146,20 @@ export function computeDiscountForPrice(
   // bonus_sessions
   const minBuy = Math.max(1, disc.buySessions ?? 1);
   const sessCount = sessions ?? 1;
-  const bonus = sessCount >= minBuy ? Math.max(0, disc.bonusSessions ?? 0) : 0;
+  const qualifies = sessCount >= minBuy;
+  const bonus = qualifies ? Math.max(0, disc.bonusSessions ?? 0) : 0;
+  const hasRewards = qualifies && (disc.bonusRewards?.length ?? 0) > 0;
+  const rewardSummary = hasRewards
+    ? disc.bonusRewards!.map((r) => `${r.itemName} (${r.qty}${r.kind === 'service' ? 's' : 'x'})`).join(', ')
+    : '';
   return {
-    isActive: bonus > 0,
+    isActive: bonus > 0 || hasRewards,
     finalPriceUsd: originalPriceUsd,
     savedUsd: 0,
     discType: '$',
     discValue: 0,
     bonusSessions: bonus,
-    badgeLabel: `+${disc.bonusSessions ?? 1} Free`,
+    badgeLabel: hasRewards ? `+ Free ${rewardSummary}` : `+${disc.bonusSessions ?? 1} Free`,
   };
 }
 
@@ -169,7 +178,16 @@ export function formatDiscountSummaryText(disc: ServiceDiscount | null): {
   } else if (disc.scheme === 'promo_price') {
     schemeText = `Promo ${formatUsd(disc.value)}`;
   } else {
-    schemeText = `Buy ${disc.buySessions ?? 1} +${disc.bonusSessions ?? 1} Free`;
+    if (disc.bonusRewards && disc.bonusRewards.length > 0) {
+      const list = disc.bonusRewards
+        .map((r) => `${r.itemName} (${r.qty}${r.kind === 'service' ? 's' : 'x'})`)
+        .join(', ');
+      schemeText = `Buy ${disc.buySessions ?? 1} + Free ${list}`;
+    } else {
+      schemeText = disc.bonusServiceName
+        ? `Buy ${disc.buySessions ?? 1} +${disc.bonusSessions ?? 1} Free ${disc.bonusServiceName}`
+        : `Buy ${disc.buySessions ?? 1} +${disc.bonusSessions ?? 1} Free`;
+    }
   }
 
   const prefix = disc.title ? `${disc.title} (${schemeText})` : schemeText;

@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
 import { neon } from '@neondatabase/serverless';
+import { idbGetAll, idbSet } from '../../utils/idbStorage';
 
 export const STORAGE_KEYS = {
   patients: 'refine_mock_patients_v1',
@@ -20,8 +21,22 @@ export const STORAGE_KEYS = {
 
 const NEON_URL = import.meta.env.VITE_NEON_DATABASE_URL as string | undefined;
 const sql = NEON_URL ? neon(NEON_URL) : null;
+const memoryStore = new Map<string, unknown>();
+
+function setLocalItem(key: string, value: unknown): void {
+  memoryStore.set(key, value);
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Exceeded ~5MB localStorage quota (e.g. original-quality photos); memoryStore + IndexedDB + Neon hold it
+  }
+}
 
 export function loadMockList<T>(key: string, fallback: T[]): T[] {
+  if (memoryStore.has(key)) {
+    const val = memoryStore.get(key);
+    if (Array.isArray(val)) return val as T[];
+  }
   try {
     const raw = localStorage.getItem(key);
     if (!raw) return fallback;
@@ -33,6 +48,14 @@ export function loadMockList<T>(key: string, fallback: T[]): T[] {
 }
 
 export async function initFileSync(): Promise<void> {
+  // Hydrate from IndexedDB first (supports large original-quality images)
+  const idbData = await idbGetAll();
+  for (const [key, value] of Object.entries(idbData)) {
+    if (value !== null && value !== undefined) {
+      setLocalItem(key, value);
+    }
+  }
+
   if (sql) {
     try {
       await sql`
@@ -45,7 +68,8 @@ export async function initFileSync(): Promise<void> {
       const rows = await sql`SELECT key, value FROM clinic_kv`;
       for (const row of rows as Array<{ key: string; value: unknown }>) {
         if (row.key && row.value !== null && row.value !== undefined) {
-          localStorage.setItem(row.key, JSON.stringify(row.value));
+          setLocalItem(row.key, row.value);
+          void idbSet(row.key, row.value);
         }
       }
       return;
@@ -60,7 +84,8 @@ export async function initFileSync(): Promise<void> {
     if (!data || typeof data !== 'object') return;
     for (const [key, value] of Object.entries(data)) {
       if (value !== null && value !== undefined) {
-        localStorage.setItem(key, JSON.stringify(value));
+        setLocalItem(key, value);
+        void idbSet(key, value);
       }
     }
   } catch {
@@ -69,11 +94,8 @@ export async function initFileSync(): Promise<void> {
 }
 
 export function saveMockValue(key: string, value: unknown): void {
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Ignore storage quota errors
-  }
+  setLocalItem(key, value);
+  void idbSet(key, value);
   if (sql) {
     void sql`
       INSERT INTO clinic_kv (key, value, updated_at)
