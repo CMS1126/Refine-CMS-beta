@@ -187,6 +187,20 @@ export type DiscountSchemeType =
   | 'promo_price'
   | 'bonus_sessions';
 
+export interface BonusRewardItem {
+  id: string;
+  kind: 'service' | 'inventory';
+  itemId: string;
+  itemName: string;
+  qty: number;
+}
+
+export interface BonusTierRule {
+  id: string;
+  buySessions: number;
+  rewards: BonusRewardItem[];
+}
+
 export interface ServiceDiscount {
   active: boolean;
   scheme: DiscountSchemeType;
@@ -201,13 +215,9 @@ export interface ServiceDiscount {
   bonusServiceId?: string;
   bonusServiceName?: string;
   /** Multiple free rewards (services or inventory items) when buying >= buySessions */
-  bonusRewards?: Array<{
-    id: string;
-    kind: 'service' | 'inventory';
-    itemId: string;
-    itemName: string;
-    qty: number;
-  }>;
+  bonusRewards?: BonusRewardItem[];
+  /** Multi-tier Buy X Free Y rules (e.g. Buy 1 Free 1, Buy 2 Free 3, Buy 3 Free 5) */
+  bonusRules?: BonusTierRule[];
   /** Empty / undefined means applies to all session tiers; otherwise specific session counts */
   applicableSessions?: number[];
   /** Ongoing if false/omitted; date-bounded if true */
@@ -238,6 +248,8 @@ export interface ServiceItem {
   description?: string;
   linkedInventoryId?: string;
   discount?: ServiceDiscount;
+  /** Per-session-tier independent discounts keyed by session count (1, 3, 5, 10...) */
+  tierDiscounts?: Record<number, ServiceDiscount>;
   discountTitle?: string;
   discountStart?: string;
   discountEnd?: string;
@@ -356,6 +368,8 @@ export interface PosLineItem {
   itemDiscountUsd?: number;
   commissionUsd?: number;
   note?: string;
+  bonusRewards?: BonusRewardItem[];
+  promoTitle?: string;
 }
 
 export interface PosTransaction {

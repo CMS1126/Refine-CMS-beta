@@ -1,4 +1,4 @@
-import type { InventoryItem, ServiceDiscount, ServiceItem } from '../types/clinic';
+import type { BonusRewardItem, InventoryItem, ServiceDiscount, ServiceItem } from '../types/clinic';
 import { formatUsd, getTodayIso } from './format';
 
 export type DiscountStatus = 'none' | 'active' | 'scheduled' | 'expired';
@@ -50,10 +50,12 @@ export function getDiscountStatus(
 ): DiscountStatus {
   if (!disc || !disc.active) return 'none';
   if (disc.scheme !== 'bonus_sessions' && disc.value <= 0) return 'none';
+  const hasBonusRules = Boolean(disc.bonusRules && disc.bonusRules.some((r) => r.rewards.length > 0));
   if (
     disc.scheme === 'bonus_sessions' &&
     (!disc.bonusSessions || disc.bonusSessions <= 0) &&
-    (!disc.bonusRewards || disc.bonusRewards.length === 0)
+    (!disc.bonusRewards || disc.bonusRewards.length === 0) &&
+    !hasBonusRules
   ) {
     return 'none';
   }
@@ -73,6 +75,51 @@ export function appliesToSessionCount(
   }
   const target = sessions ?? 1;
   return disc.applicableSessions.includes(target);
+}
+
+export function getEffectiveDiscountForSession(
+  service?: ServiceItem | null,
+  sessions?: number
+): ServiceDiscount | null {
+  if (!service) return null;
+  const targetSess = sessions ?? 1;
+  const tierDisc = service.tierDiscounts?.[targetSess];
+  if (tierDisc && tierDisc.active) {
+    return tierDisc;
+  }
+  return getNormalizedDiscount(service);
+}
+
+export function getMatchingBonusRewardsForService(
+  service: ServiceItem | null | undefined,
+  sessions?: number,
+  onDateIso: string = getTodayIso()
+): BonusRewardItem[] {
+  const disc = getEffectiveDiscountForSession(service, sessions);
+  return getMatchingBonusRewards(disc, sessions, onDateIso);
+}
+
+export function getMatchingBonusRewards(
+  disc: ServiceDiscount | null | undefined,
+  sessions?: number,
+  onDateIso: string = getTodayIso()
+): BonusRewardItem[] {
+  if (!disc || disc.scheme !== 'bonus_sessions') return [];
+  if (getDiscountStatus(disc, onDateIso) !== 'active') return [];
+  if (!appliesToSessionCount(disc, sessions)) return [];
+  const sessCount = sessions ?? 1;
+
+  if (disc.bonusRules && disc.bonusRules.length > 0) {
+    const eligible = disc.bonusRules
+      .filter((r) => r.rewards.length > 0 && sessCount >= Math.max(1, r.buySessions))
+      .sort((a, b) => b.buySessions - a.buySessions);
+    return eligible[0]?.rewards ?? [];
+  }
+
+  if (sessCount >= Math.max(1, disc.buySessions ?? 1) && disc.bonusRewards && disc.bonusRewards.length > 0) {
+    return disc.bonusRewards;
+  }
+  return [];
 }
 
 export function computeDiscountForPrice(
@@ -148,9 +195,10 @@ export function computeDiscountForPrice(
   const sessCount = sessions ?? 1;
   const qualifies = sessCount >= minBuy;
   const bonus = qualifies ? Math.max(0, disc.bonusSessions ?? 0) : 0;
-  const hasRewards = qualifies && (disc.bonusRewards?.length ?? 0) > 0;
+  const matchedRewards = getMatchingBonusRewards(disc, sessCount, onDateIso);
+  const hasRewards = matchedRewards.length > 0;
   const rewardSummary = hasRewards
-    ? disc.bonusRewards!.map((r) => `${r.itemName} (${r.qty}${r.kind === 'service' ? 's' : 'x'})`).join(', ')
+    ? matchedRewards.map((r) => `${r.itemName} (${r.qty}${r.kind === 'service' ? 's' : 'x'})`).join(', ')
     : '';
   return {
     isActive: bonus > 0 || hasRewards,
@@ -178,7 +226,18 @@ export function formatDiscountSummaryText(disc: ServiceDiscount | null): {
   } else if (disc.scheme === 'promo_price') {
     schemeText = `Promo ${formatUsd(disc.value)}`;
   } else {
-    if (disc.bonusRewards && disc.bonusRewards.length > 0) {
+    if (disc.bonusRules && disc.bonusRules.length > 0) {
+      schemeText = disc.bonusRules
+        .slice()
+        .sort((a, b) => a.buySessions - b.buySessions)
+        .map(
+          (rule) =>
+            `Buy ${rule.buySessions} + Free ${rule.rewards
+              .map((r) => `${r.itemName} (${r.qty}${r.kind === 'service' ? 's' : 'x'})`)
+              .join(', ')}`
+        )
+        .join(' | ');
+    } else if (disc.bonusRewards && disc.bonusRewards.length > 0) {
       const list = disc.bonusRewards
         .map((r) => `${r.itemName} (${r.qty}${r.kind === 'service' ? 's' : 'x'})`)
         .join(', ');
@@ -198,6 +257,23 @@ export function formatDiscountBadgeSummary(service: ServiceItem): {
   status: DiscountStatus;
   summary: string;
 } {
+  if (service.tierDiscounts && Object.keys(service.tierDiscounts).length > 0) {
+    const entries = Object.entries(service.tierDiscounts)
+      .map(([k, d]) => ({ sess: Number(k), disc: d }))
+      .sort((a, b) => a.sess - b.sess);
+    const activeParts: string[] = [];
+    let bestStatus: DiscountStatus = 'none';
+    for (const { sess, disc } of entries) {
+      const res = formatDiscountSummaryText(disc);
+      if (res.status !== 'none') {
+        if (bestStatus === 'none' || res.status === 'active') bestStatus = res.status;
+        activeParts.push(`${sess}s: ${res.summary}`);
+      }
+    }
+    if (activeParts.length > 0) {
+      return { status: bestStatus, summary: activeParts.join(' · ') };
+    }
+  }
   return formatDiscountSummaryText(getNormalizedDiscount(service));
 }
 

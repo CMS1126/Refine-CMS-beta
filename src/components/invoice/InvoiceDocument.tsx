@@ -1,7 +1,7 @@
 import { Heart, Shield, Sparkles, Star, Stethoscope } from 'lucide-react';
 import { mockCatalog } from '../../services/mock/seed';
 import type { ClinicSettings, PosTransaction } from '../../types/clinic';
-import { appliesToSessionCount, getNormalizedDiscount } from '../../utils/discounts';
+import { getMatchingBonusRewardsForService } from '../../utils/discounts';
 import {
   DEFAULT_KHR_RATE,
   formatDateDdMmYyyy,
@@ -298,16 +298,11 @@ export function InvoiceDocument({ settings, tx, currency, compact = false, patie
               const matchedSrv =
                 mockCatalog.find((s) => s.id === item.serviceId) ??
                 mockCatalog.find((s) => s.name === item.name);
-              const srvDisc = matchedSrv ? getNormalizedDiscount(matchedSrv) : undefined;
               const itemSess = item.purchasedSessions ?? item.sessions ?? 1;
               const bonusRewards =
-                srvDisc?.scheme === 'bonus_sessions' &&
-                appliesToSessionCount(srvDisc, itemSess) &&
-                itemSess >= (srvDisc.buySessions ?? 1) &&
-                srvDisc.bonusRewards &&
-                srvDisc.bonusRewards.length > 0
-                  ? srvDisc.bonusRewards
-                  : [];
+                item.bonusRewards && item.bonusRewards.length > 0
+                  ? item.bonusRewards
+                  : getMatchingBonusRewardsForService(matchedSrv, itemSess);
               return (
                 <tr key={i} style={{ borderBottom: '1px solid #e2e8f0' }}>
                   <td style={{ fontWeight: 600, padding: '3px 4px' }}>

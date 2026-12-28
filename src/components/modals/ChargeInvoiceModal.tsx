@@ -15,7 +15,8 @@ import {
   computeDiscountForPrice,
   formatDiscountBadgeSummary,
   formatInventoryDiscountBadgeSummary,
-  getNormalizedDiscount,
+  getEffectiveDiscountForSession,
+  getMatchingBonusRewardsForService,
   getNormalizedInventoryDiscount,
 } from '../../utils/discounts';
 import {
@@ -450,6 +451,13 @@ export function ChargeInvoiceModal({
     const posItems: PosLineItem[] = validLines.map((l) => {
       const totalSess =
         (l.selectedSessions ?? (l.bonusSessions ? 1 : 0)) + (l.bonusSessions ?? 0);
+      const matchedSrv = catalog.find((s) => s.id === l.serviceId);
+      const srvDisc = getEffectiveDiscountForSession(matchedSrv, l.selectedSessions ?? 1);
+      const matchedRewards = getMatchingBonusRewardsForService(
+        matchedSrv,
+        l.selectedSessions ?? 1,
+        invoiceDate
+      );
       return {
         serviceId: l.serviceId || `custom-${l.uid}`,
         name: l.description,
@@ -463,6 +471,8 @@ export function ChargeInvoiceModal({
             ? (l.qty * l.unitPriceUsd * l.discValue) / 100
             : l.discValue,
         note: l.note || undefined,
+        bonusRewards: matchedRewards.length > 0 ? matchedRewards : undefined,
+        promoTitle: srvDisc?.title,
       };
     });
 
@@ -693,7 +703,7 @@ export function ChargeInvoiceModal({
                               const firstTier = srv?.sessionTiers?.[0];
                               const basePrice = firstTier?.priceUsd ?? srv?.priceUsd ?? 0;
                               const sessNum = firstTier?.sessions ?? 1;
-                              const disc = getNormalizedDiscount(srv);
+                              const disc = getEffectiveDiscountForSession(srv, sessNum);
                               const calc = computeDiscountForPrice(
                                 disc,
                                 basePrice,
@@ -710,15 +720,10 @@ export function ChargeInvoiceModal({
                               if (calc.bonusSessions > 0) {
                                 noteParts.push(`+${calc.bonusSessions} Free`);
                               }
-                              const discObj = getNormalizedDiscount(selectedSrv);
-                              if (
-                                calc.isActive &&
-                                discObj?.scheme === 'bonus_sessions' &&
-                                discObj.bonusRewards &&
-                                discObj.bonusRewards.length > 0
-                              ) {
+                              const matchedRew = getMatchingBonusRewardsForService(srv, sessNum, invoiceDate);
+                              if (matchedRew.length > 0) {
                                 noteParts.push(
-                                  `Free: ${discObj.bonusRewards
+                                  `Free: ${matchedRew
                                     .map((r) => `${r.itemName} (${r.qty}${r.kind === 'service' ? 's' : 'x'})`)
                                     .join(', ')}`
                                 );
@@ -769,7 +774,7 @@ export function ChargeInvoiceModal({
                                 const sess = Number(e.target.value);
                                 const foundTier = tiers.find((tierItem) => tierItem.sessions === sess);
                                 if (!foundTier) return;
-                                const disc = getNormalizedDiscount(selectedSrv);
+                                const disc = getEffectiveDiscountForSession(selectedSrv, foundTier.sessions);
                                 const calc = computeDiscountForPrice(
                                   disc,
                                   foundTier.priceUsd,
@@ -783,15 +788,14 @@ export function ChargeInvoiceModal({
                                 if (calc.bonusSessions > 0) {
                                   noteParts.push(`+${calc.bonusSessions} Free`);
                                 }
-                                const discObj = getNormalizedDiscount(selectedSrv);
-                                if (
-                                  calc.isActive &&
-                                  discObj?.scheme === 'bonus_sessions' &&
-                                  discObj.bonusRewards &&
-                                  discObj.bonusRewards.length > 0
-                                ) {
+                                const matchedRew = getMatchingBonusRewardsForService(
+                                  selectedSrv,
+                                  foundTier.sessions,
+                                  invoiceDate
+                                );
+                                if (matchedRew.length > 0) {
                                   noteParts.push(
-                                    `Free: ${discObj.bonusRewards
+                                    `Free: ${matchedRew
                                       .map((r) => `${r.itemName} (${r.qty}${r.kind === 'service' ? 's' : 'x'})`)
                                       .join(', ')}`
                                   );

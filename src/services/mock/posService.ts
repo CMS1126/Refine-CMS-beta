@@ -3,7 +3,7 @@ import type {
   PackageDeductionLog,
   PosTransaction,
 } from '../../types/clinic';
-import { appliesToSessionCount, getDiscountStatus, getNormalizedDiscount } from '../../utils/discounts';
+import { getEffectiveDiscountForSession, getMatchingBonusRewards } from '../../utils/discounts';
 import { getTodayIso } from '../../utils/format';
 import type { CreateCheckoutInput, IPosService } from '../types';
 import { deductFromBatches } from './inventoryService';
@@ -162,17 +162,13 @@ export function deductInventoryForTransaction(
       }
 
       // 2b. Promotional bonusRewards inventory deduction (Buy X Free Y)
-      const disc = getNormalizedDiscount(srv);
-      if (
-        disc &&
-        disc.scheme === 'bonus_sessions' &&
-        getDiscountStatus(disc, txDate) === 'active' &&
-        appliesToSessionCount(disc, targetSess) &&
-        targetSess >= (disc.buySessions ?? 1) &&
-        disc.bonusRewards &&
-        disc.bonusRewards.length > 0
-      ) {
-        for (const rew of disc.bonusRewards) {
+      const disc = getEffectiveDiscountForSession(srv, targetSess);
+      const promoRewards =
+        item.bonusRewards && item.bonusRewards.length > 0
+          ? item.bonusRewards
+          : getMatchingBonusRewards(disc, targetSess, txDate);
+      if (promoRewards.length > 0) {
+        for (const rew of promoRewards) {
           if (rew.kind === 'inventory') {
             recordInventoryDeduction(rew.itemId, rew.qty * item.quantity, {
               sourceType: 'service_bundle',
@@ -334,18 +330,14 @@ function syncPackagesForTransaction(
       }
 
       // Promotional bonusRewards service sessions (Buy X Free Y)
-      const disc = getNormalizedDiscount(srv);
-      if (
-        disc &&
-        disc.scheme === 'bonus_sessions' &&
-        getDiscountStatus(disc, txDate) === 'active' &&
-        appliesToSessionCount(disc, targetSess) &&
-        targetSess >= (disc.buySessions ?? 1) &&
-        disc.bonusRewards &&
-        disc.bonusRewards.length > 0
-      ) {
-        const promoLabel = disc.title?.trim();
-        for (const rew of disc.bonusRewards) {
+      const disc = getEffectiveDiscountForSession(srv, targetSess);
+      const promoRewards =
+        item.bonusRewards && item.bonusRewards.length > 0
+          ? item.bonusRewards
+          : getMatchingBonusRewards(disc, targetSess, txDate);
+      if (promoRewards.length > 0) {
+        const promoLabel = item.promoTitle?.trim() || disc?.title?.trim();
+        for (const rew of promoRewards) {
           if (rew.kind === 'service') {
             const pkgName = promoLabel
               ? `${promoLabel} → ${rew.itemName}`

@@ -2,10 +2,63 @@
   "refine_mock_appointments_v1": [],
   "refine_mock_transactions_v1": [
     {
-      "id": "tx-1798476806304-3",
-      "receiptNumber": "INV-20261228-002",
-      "patientId": "pat-1798476129316-517",
-      "patientName": "TEst 2",
+      "id": "tx-1798478566502-3",
+      "receiptNumber": "INV-20261229-001",
+      "patientId": "pat-1798477329659-30",
+      "patientName": "Test",
+      "currency": "USD",
+      "items": [
+        {
+          "serviceId": "srv-51",
+          "name": "NCTF",
+          "category": "skinbooster",
+          "quantity": 1,
+          "sessions": 1,
+          "purchasedSessions": 1,
+          "unitPriceUsd": 179,
+          "itemDiscountUsd": 0,
+          "note": "1 Session · Free: NCTF (1s), IV drip (Japan) (2s), Pico Rejuvenation (4s)",
+          "bonusRewards": [
+            {
+              "id": "rew-1798478537427-xukl",
+              "kind": "service",
+              "itemId": "srv-51",
+              "itemName": "NCTF",
+              "qty": 1
+            },
+            {
+              "id": "rew-1798478545228-vpcu",
+              "kind": "service",
+              "itemId": "srv-39",
+              "itemName": "IV drip (Japan)",
+              "qty": 2
+            },
+            {
+              "id": "rew-1798478555679-iqux",
+              "kind": "service",
+              "itemId": "srv-60",
+              "itemName": "Pico Rejuvenation",
+              "qty": 4
+            }
+          ]
+        }
+      ],
+      "subtotalUsd": 179,
+      "discountUsd": 0,
+      "taxUsd": 0,
+      "totalUsd": 179,
+      "paidUsd": 0,
+      "balanceDueUsd": 179,
+      "payments": [],
+      "commissionUsd": 0,
+      "invoiceTime": "00:11",
+      "createdAt": "2026-12-29T00:11:00+07:00"
+    },
+    {
+      "id": "tx-1798477027882-1",
+      "receiptNumber": "INV-20261228-003",
+      "patientId": "pat-1798476067812-865",
+      "patientName": "Test",
       "currency": "USD",
       "items": [
         {
@@ -24,12 +77,58 @@
       "discountUsd": 0,
       "taxUsd": 0,
       "totalUsd": 179,
-      "paidUsd": 0,
-      "balanceDueUsd": 179,
-      "payments": [],
+      "paidUsd": 179,
+      "balanceDueUsd": 0,
+      "payments": [
+        {
+          "method": "cash",
+          "amountUsd": 179,
+          "date": "2026-12-28",
+          "receivedBy": "Refine Master"
+        }
+      ],
       "commissionUsd": 0,
+      "receivedBy": "Refine Master",
+      "invoiceTime": "23:42",
+      "createdAt": "2026-12-28T23:42:00+07:00"
+    },
+    {
+      "id": "tx-1798476806304-3",
+      "items": [
+        {
+          "name": "NCTF",
+          "note": "1 Session",
+          "category": "skinbooster",
+          "quantity": 1,
+          "sessions": 1,
+          "serviceId": "srv-51",
+          "unitPriceUsd": 179,
+          "itemDiscountUsd": 0,
+          "purchasedSessions": 1
+        }
+      ],
+      "taxUsd": 0,
+      "paidUsd": 179,
+      "currency": "USD",
+      "payments": [
+        {
+          "method": "cash",
+          "amountUsd": 179,
+          "date": "2026-12-28",
+          "receivedBy": "Refine Master"
+        }
+      ],
+      "totalUsd": 179,
+      "createdAt": "2026-12-28T23:53:00+07:00",
+      "patientId": "pat-1798476129316-517",
+      "discountUsd": 0,
       "invoiceTime": "23:53",
-      "createdAt": "2026-12-28T23:53:00+07:00"
+      "patientName": "TEst 2",
+      "subtotalUsd": 179,
+      "balanceDueUsd": 0,
+      "commissionUsd": 0,
+      "receiptNumber": "INV-20261228-002",
+      "receivedBy": "Refine Master"
     },
     {
       "id": "tx-1798476078498-5",
@@ -72,84 +171,132 @@
   ],
   "refine_mock_packages_v1": [
     {
-      "id": "pkg-1798451669607-7085",
-      "patientId": "pat-1798444268998-482",
-      "invoiceId": "tx-1798450890257-3",
-      "packageName": "Armpit Hair Removal",
-      "totalSessions": 10,
-      "remainingSessions": 10,
-      "purchasePriceUsd": 349,
-      "purchasedAt": "2026-12-28"
-    },
-    {
-      "id": "pkg-1798450238616-4259",
-      "patientId": "pat-1798444268998-482",
-      "invoiceId": "tx-1798450238615-2",
-      "packageName": "Melasma Package Level 3",
-      "totalSessions": 5,
-      "remainingSessions": 5,
-      "purchasePriceUsd": 1039,
-      "purchasedAt": "2026-12-28"
-    },
-    {
-      "id": "pkg-1798450238616-7191",
-      "patientId": "pat-1798444268998-482",
-      "invoiceId": "tx-1798450238615-2",
-      "packageName": "Lypolysis Double Chin",
-      "totalSessions": 10,
-      "remainingSessions": 10,
-      "purchasePriceUsd": 999,
-      "purchasedAt": "2026-12-28"
-    },
-    {
-      "id": "pkg-1798450238616-8472",
-      "patientId": "pat-1798444268998-482",
-      "invoiceId": "tx-1798450238615-2",
-      "packageName": "Beard Hair Removal",
-      "totalSessions": 5,
-      "remainingSessions": 5,
-      "purchasePriceUsd": 199,
-      "purchasedAt": "2026-12-28"
-    },
-    {
-      "id": "pkg-1798449938802-8426",
-      "patientId": "pat-1798444268998-482",
-      "invoiceId": "tx-1798449938801-1",
-      "packageName": "Spa-Classic Skin Detox",
-      "totalSessions": 10,
-      "remainingSessions": 10,
-      "purchasePriceUsd": 179,
-      "purchasedAt": "2026-12-28"
-    },
-    {
-      "id": "pkg-1798444498754-6118",
-      "patientId": "pat-1798444268998-482",
-      "invoiceId": "tx-1798444498754-3",
-      "packageName": "CO2 Laser (Half Face)",
-      "totalSessions": 5,
-      "remainingSessions": 4,
-      "purchasePriceUsd": 359,
-      "purchasedAt": "2026-12-28",
+      "id": "pkg-1798478566503-8312",
+      "patientId": "pat-1798477329659-30",
+      "invoiceId": "tx-1798478566502-3",
+      "packageName": "NCTF → Pico Rejuvenation",
+      "totalSessions": 4,
+      "remainingSessions": 2,
+      "purchasePriceUsd": 0,
+      "purchasedAt": "2026-12-29",
       "deductionHistory": [
         {
-          "id": "ded-1798444505103-663",
-          "date": "2026-12-28",
-          "time": "14:55",
+          "id": "ded-1798478647429-647",
+          "date": "2026-12-29",
+          "time": "00:24",
           "sessionsDeducted": 1,
-          "remainingAfter": 4,
+          "remainingAfter": 2,
+          "deductedBy": "Refine Master"
+        },
+        {
+          "id": "ded-1798478646024-48",
+          "date": "2026-12-29",
+          "time": "00:24",
+          "sessionsDeducted": 1,
+          "remainingAfter": 3,
           "deductedBy": "Refine Master"
         }
       ]
     },
     {
-      "id": "pkg-1798444408097-2181",
+      "id": "pkg-1798478566503-412",
+      "patientId": "pat-1798477329659-30",
+      "invoiceId": "tx-1798478566502-3",
+      "packageName": "NCTF → IV drip (Japan)",
+      "totalSessions": 2,
+      "remainingSessions": 2,
+      "purchasePriceUsd": 0,
+      "purchasedAt": "2026-12-29"
+    },
+    {
+      "id": "pkg-1798478566503-4931",
+      "patientId": "pat-1798477329659-30",
+      "invoiceId": "tx-1798478566502-3",
+      "packageName": "NCTF → NCTF",
+      "totalSessions": 1,
+      "remainingSessions": 1,
+      "purchasePriceUsd": 0,
+      "purchasedAt": "2026-12-29"
+    },
+    {
+      "id": "pkg-1798451669607-7085",
+      "invoiceId": "tx-1798450890257-3",
       "patientId": "pat-1798444268998-482",
-      "invoiceId": "tx-1798444408097-2",
+      "packageName": "Armpit Hair Removal",
+      "purchasedAt": "2026-12-28",
+      "totalSessions": 10,
+      "purchasePriceUsd": 349,
+      "remainingSessions": 10
+    },
+    {
+      "id": "pkg-1798450238616-4259",
+      "invoiceId": "tx-1798450238615-2",
+      "patientId": "pat-1798444268998-482",
+      "packageName": "Melasma Package Level 3",
+      "purchasedAt": "2026-12-28",
+      "totalSessions": 5,
+      "purchasePriceUsd": 1039,
+      "remainingSessions": 5
+    },
+    {
+      "id": "pkg-1798450238616-7191",
+      "invoiceId": "tx-1798450238615-2",
+      "patientId": "pat-1798444268998-482",
+      "packageName": "Lypolysis Double Chin",
+      "purchasedAt": "2026-12-28",
+      "totalSessions": 10,
+      "purchasePriceUsd": 999,
+      "remainingSessions": 10
+    },
+    {
+      "id": "pkg-1798450238616-8472",
+      "invoiceId": "tx-1798450238615-2",
+      "patientId": "pat-1798444268998-482",
+      "packageName": "Beard Hair Removal",
+      "purchasedAt": "2026-12-28",
+      "totalSessions": 5,
+      "purchasePriceUsd": 199,
+      "remainingSessions": 5
+    },
+    {
+      "id": "pkg-1798449938802-8426",
+      "invoiceId": "tx-1798449938801-1",
+      "patientId": "pat-1798444268998-482",
+      "packageName": "Spa-Classic Skin Detox",
+      "purchasedAt": "2026-12-28",
+      "totalSessions": 10,
+      "purchasePriceUsd": 179,
+      "remainingSessions": 10
+    },
+    {
+      "id": "pkg-1798444498754-6118",
+      "invoiceId": "tx-1798444498754-3",
+      "patientId": "pat-1798444268998-482",
       "packageName": "CO2 Laser (Half Face)",
+      "purchasedAt": "2026-12-28",
+      "totalSessions": 5,
+      "deductionHistory": [
+        {
+          "id": "ded-1798444505103-663",
+          "date": "2026-12-28",
+          "time": "14:55",
+          "deductedBy": "Refine Master",
+          "remainingAfter": 4,
+          "sessionsDeducted": 1
+        }
+      ],
+      "purchasePriceUsd": 359,
+      "remainingSessions": 4
+    },
+    {
+      "id": "pkg-1798444408097-2181",
+      "invoiceId": "tx-1798444408097-2",
+      "patientId": "pat-1798444268998-482",
+      "packageName": "CO2 Laser (Half Face)",
+      "purchasedAt": "2026-12-28",
       "totalSessions": 3,
-      "remainingSessions": 3,
       "purchasePriceUsd": 239,
-      "purchasedAt": "2026-12-28"
+      "remainingSessions": 3
     }
   ],
   "refine_mock_notes_v1": [
@@ -210,1421 +357,1412 @@
     {
       "id": "srv-1",
       "name": "9D Face lift- 10",
+      "active": true,
       "category": "thread",
-      "priceUsd": 549,
-      "active": true
+      "priceUsd": 549
     },
     {
       "id": "srv-2",
       "name": "9D Face lift- 4",
+      "active": true,
       "category": "thread",
-      "priceUsd": 399,
-      "active": true
+      "priceUsd": 399
     },
     {
       "id": "srv-3",
       "name": "9D Face lift- 6",
+      "active": true,
       "category": "thread",
-      "priceUsd": 449,
-      "active": true
+      "priceUsd": 449
     },
     {
       "id": "srv-4",
       "name": "9D Face lift- 8",
+      "active": true,
       "category": "thread",
-      "priceUsd": 499,
-      "active": true
+      "priceUsd": 499
     },
     {
       "id": "srv-32",
       "name": "Armpit Hair Removal",
+      "active": true,
       "category": "laser",
       "priceUsd": 49,
+      "description": "20% off",
       "sessionTiers": [
         {
-          "sessions": 1,
-          "priceUsd": 49
+          "priceUsd": 49,
+          "sessions": 1
         },
         {
-          "sessions": 5,
-          "priceUsd": 199
+          "priceUsd": 199,
+          "sessions": 5
         },
         {
-          "sessions": 10,
-          "priceUsd": 349
+          "priceUsd": 349,
+          "sessions": 10
         }
-      ],
-      "description": "20% off",
-      "active": true
+      ]
     },
     {
       "id": "srv-31",
       "name": "ASCE",
+      "active": true,
       "category": "skinbooster",
       "priceUsd": 249,
       "sessionTiers": [
         {
-          "sessions": 1,
-          "priceUsd": 249
+          "priceUsd": 249,
+          "sessions": 1
         },
         {
-          "sessions": 3,
-          "priceUsd": 669
+          "priceUsd": 669,
+          "sessions": 3
         },
         {
-          "sessions": 5,
-          "priceUsd": 1059
+          "priceUsd": 1059,
+          "sessions": 5
         }
-      ],
-      "active": true
+      ]
     },
     {
       "id": "srv-33",
       "name": "Beard Hair Removal",
+      "active": true,
       "category": "laser",
       "priceUsd": 49,
+      "description": "20% off",
       "sessionTiers": [
         {
-          "sessions": 1,
-          "priceUsd": 49
+          "priceUsd": 49,
+          "sessions": 1
         },
         {
-          "sessions": 5,
-          "priceUsd": 199
+          "priceUsd": 199,
+          "sessions": 5
         },
         {
-          "sessions": 10,
-          "priceUsd": 349
+          "priceUsd": 349,
+          "sessions": 10
         }
-      ],
-      "description": "20% off",
-      "active": true
+      ]
     },
     {
       "id": "srv-7",
       "name": "Botox (Forehead/Crow's Feet) Korean",
+      "active": true,
       "category": "botox",
-      "priceUsd": 99,
-      "active": true
+      "priceUsd": 99
     },
     {
       "id": "srv-8",
       "name": "Botox (Forehead/Crow's Feet) USA",
+      "active": true,
       "category": "botox",
-      "priceUsd": 299,
-      "active": true
+      "priceUsd": 299
     },
     {
       "id": "srv-5",
       "name": "Botox (Forehead+Crow's Feet) Korean",
+      "active": true,
       "category": "botox",
-      "priceUsd": 199,
-      "active": true
+      "priceUsd": 199
     },
     {
       "id": "srv-6",
       "name": "Botox (Forehead+Crow's Feet) Korean (Full)",
+      "active": true,
       "category": "botox",
-      "priceUsd": 399,
-      "active": true
+      "priceUsd": 399
     },
     {
       "id": "srv-9",
       "name": "Botox (Glabella) Korean",
+      "active": true,
       "category": "other",
-      "priceUsd": 99,
-      "active": true
+      "priceUsd": 99
     },
     {
       "id": "srv-10",
       "name": "Botox (Glabella) USA",
+      "active": true,
       "category": "botox",
-      "priceUsd": 299,
-      "active": true
+      "priceUsd": 299
     },
     {
       "id": "srv-11",
       "name": "Botox (Masseter) Korean",
+      "active": true,
       "category": "botox",
-      "priceUsd": 279,
-      "active": true
+      "priceUsd": 279
     },
     {
       "id": "srv-12",
       "name": "Botox (Masseter) USA",
+      "active": true,
       "category": "botox",
-      "priceUsd": 549,
-      "active": true
+      "priceUsd": 549
     },
     {
       "id": "srv-13",
       "name": "Botox (shoulder)",
+      "active": true,
       "category": "botox",
-      "priceUsd": 299,
-      "active": true
+      "priceUsd": 299
     },
     {
       "id": "srv-14",
       "name": "Botox Armpit /Palm or Sole hyperhydrosis",
+      "active": true,
       "category": "botox",
-      "priceUsd": 299,
-      "active": true
+      "priceUsd": 299
     },
     {
       "id": "srv-15",
       "name": "CO2 Keloid M/L 1 Lesion",
+      "active": true,
       "category": "laser",
-      "priceUsd": 49,
-      "active": true
+      "priceUsd": 49
     },
     {
       "id": "srv-34",
       "name": "CO2 Laser (Half Face)",
+      "active": true,
       "category": "laser",
       "priceUsd": 89,
+      "description": "10% off",
       "sessionTiers": [
         {
-          "sessions": 1,
-          "priceUsd": 89
+          "priceUsd": 89,
+          "sessions": 1
         },
         {
-          "sessions": 3,
-          "priceUsd": 239
+          "priceUsd": 239,
+          "sessions": 3
         },
         {
-          "sessions": 5,
-          "priceUsd": 359
+          "priceUsd": 359,
+          "sessions": 5
         }
-      ],
-      "description": "10% off",
-      "active": true
+      ]
     },
     {
       "id": "srv-35",
       "name": "CO2 Laser Full Face 1 Session",
+      "active": true,
       "category": "laser",
-      "priceUsd": 139,
-      "active": true
+      "priceUsd": 139
     },
     {
       "id": "srv-16",
       "name": "CO2 Laser Keloid S 1 Lesion",
+      "active": true,
       "category": "laser",
-      "priceUsd": 29,
-      "active": true
+      "priceUsd": 29
     },
     {
       "id": "srv-17",
       "name": "CO2 Mole/Skintag Size M/L 1 Lesion",
+      "active": true,
       "category": "laser",
-      "priceUsd": 29,
-      "active": true
+      "priceUsd": 29
     },
     {
       "id": "srv-18",
       "name": "CO2 Mole/Skintag Size S 1 Lesion",
+      "active": true,
       "category": "laser",
-      "priceUsd": 19,
-      "active": true
+      "priceUsd": 19
     },
     {
       "id": "srv-19",
       "name": "Consultation fee",
+      "active": true,
       "category": "other",
-      "priceUsd": 10,
-      "active": true
+      "priceUsd": 10
     },
     {
       "id": "srv-20",
       "name": "Consumable cost",
+      "active": true,
       "category": "other",
       "priceUsd": 5,
-      "description": "Syringes, Cannula , Numb cream, Needle...",
-      "active": true
+      "description": "Syringes, Cannula , Numb cream, Needle..."
     },
     {
       "id": "srv-21",
       "name": "Filler (1cc)",
+      "active": true,
       "category": "filler",
-      "priceUsd": 259,
-      "active": true
+      "priceUsd": 259
     },
     {
       "id": "srv-22",
       "name": "Follow Up",
+      "active": true,
       "category": "other",
-      "priceUsd": 0,
-      "active": true
+      "priceUsd": 0
     },
     {
       "id": "srv-36",
       "name": "Glutanex Glow",
+      "active": true,
       "category": "skinbooster",
       "priceUsd": 79,
+      "description": "10%",
       "sessionTiers": [
         {
-          "sessions": 1,
-          "priceUsd": 79
+          "priceUsd": 79,
+          "sessions": 1
         },
         {
-          "sessions": 3,
-          "priceUsd": 219
+          "priceUsd": 219,
+          "sessions": 3
         },
         {
-          "sessions": 5,
-          "priceUsd": 339
+          "priceUsd": 339,
+          "sessions": 5
         }
-      ],
-      "description": "10%",
-      "active": true
+      ]
     },
     {
       "id": "srv-78",
       "name": "Hair treatment Lv1",
+      "active": true,
       "category": "hair",
       "priceUsd": 119,
+      "description": "Drug (Minoxidil / Finasteride...) + Shampoo + Supplement",
       "sessionTiers": [
         {
-          "sessions": 1,
-          "priceUsd": 119
+          "priceUsd": 119,
+          "sessions": 1
         },
         {
-          "sessions": 3,
-          "priceUsd": 339
+          "priceUsd": 339,
+          "sessions": 3
         },
         {
-          "sessions": 5,
-          "priceUsd": 499
+          "priceUsd": 499,
+          "sessions": 5
         }
-      ],
-      "description": "Drug (Minoxidil / Finasteride...) + Shampoo + Supplement",
-      "active": true
+      ]
     },
     {
       "id": "srv-79",
       "name": "Hair treatment Lv2",
+      "active": true,
       "category": "hair",
       "priceUsd": 209,
+      "description": "Drug (Minoxidil / Finasteride...) + Shampoo + Supplement + LLLT(once/week)",
       "sessionTiers": [
         {
-          "sessions": 1,
-          "priceUsd": 209
+          "priceUsd": 209,
+          "sessions": 1
         },
         {
-          "sessions": 3,
-          "priceUsd": 569
+          "priceUsd": 569,
+          "sessions": 3
         },
         {
-          "sessions": 5,
-          "priceUsd": 839
+          "priceUsd": 839,
+          "sessions": 5
         }
-      ],
-      "description": "Drug (Minoxidil / Finasteride...) + Shampoo + Supplement + LLLT(once/week)",
-      "active": true
+      ]
     },
     {
       "id": "srv-80",
       "name": "Hair treatment Lv3",
+      "active": true,
       "category": "hair",
       "priceUsd": 279,
+      "description": "Drug (Minoxidil / Finasteride...) + Shampoo + Supplement + LLLT + PRP(3-4 times)",
       "sessionTiers": [
         {
-          "sessions": 1,
-          "priceUsd": 279
+          "priceUsd": 279,
+          "sessions": 1
         },
         {
-          "sessions": 3,
-          "priceUsd": 769
+          "priceUsd": 769,
+          "sessions": 3
         },
         {
-          "sessions": 5,
-          "priceUsd": 1139
+          "priceUsd": 1139,
+          "sessions": 5
         }
-      ],
-      "description": "Drug (Minoxidil / Finasteride...) + Shampoo + Supplement + LLLT + PRP(3-4 times)",
-      "active": true
+      ]
     },
     {
       "id": "srv-81",
       "name": "Hair treatment Lv4",
+      "active": true,
       "category": "hair",
       "priceUsd": 349,
+      "description": "Medication + LLLT + PRP + Mesohair (F-hairmen)",
       "sessionTiers": [
         {
-          "sessions": 1,
-          "priceUsd": 349
+          "priceUsd": 349,
+          "sessions": 1
         },
         {
-          "sessions": 3,
-          "priceUsd": 939
+          "priceUsd": 939,
+          "sessions": 3
         },
         {
-          "sessions": 5,
-          "priceUsd": 1399
+          "priceUsd": 1399,
+          "sessions": 5
         }
-      ],
-      "description": "Medication + LLLT + PRP + Mesohair (F-hairmen)",
-      "active": true
+      ]
     },
     {
       "id": "srv-37",
       "name": "HP cell regation",
+      "active": true,
       "category": "skinbooster",
       "priceUsd": 249,
       "sessionTiers": [
         {
-          "sessions": 1,
-          "priceUsd": 249
+          "priceUsd": 249,
+          "sessions": 1
         },
         {
-          "sessions": 3,
-          "priceUsd": 669
+          "priceUsd": 669,
+          "sessions": 3
         },
         {
-          "sessions": 5,
-          "priceUsd": 1059
+          "priceUsd": 1059,
+          "sessions": 5
         }
-      ],
-      "active": true
+      ]
     },
     {
       "id": "srv-39",
       "name": "IV drip (Japan)",
+      "active": true,
       "category": "iv therapy",
       "priceUsd": 99,
       "sessionTiers": [
         {
-          "sessions": 1,
-          "priceUsd": 99
+          "priceUsd": 99,
+          "sessions": 1
         },
         {
-          "sessions": 3,
-          "priceUsd": 269
+          "priceUsd": 269,
+          "sessions": 3
         },
         {
-          "sessions": 5,
-          "priceUsd": 399
+          "priceUsd": 399,
+          "sessions": 5
         },
         {
-          "sessions": 10,
-          "priceUsd": 699
+          "priceUsd": 699,
+          "sessions": 10
         }
-      ],
-      "active": true
+      ]
     },
     {
       "id": "srv-40",
       "name": "IV drip (Korean)",
+      "active": true,
       "category": "iv therapy",
       "priceUsd": 99,
+      "description": "Cindella",
       "sessionTiers": [
         {
-          "sessions": 1,
-          "priceUsd": 99
+          "priceUsd": 99,
+          "sessions": 1
         },
         {
-          "sessions": 3,
-          "priceUsd": 269
+          "priceUsd": 269,
+          "sessions": 3
         },
         {
-          "sessions": 5,
-          "priceUsd": 399
+          "priceUsd": 399,
+          "sessions": 5
         },
         {
-          "sessions": 10,
-          "priceUsd": 699
+          "priceUsd": 699,
+          "sessions": 10
         }
-      ],
-      "description": "Cindella",
-      "active": true
+      ]
     },
     {
       "id": "srv-38",
       "name": "IV NAD+",
+      "active": true,
       "category": "iv therapy",
       "priceUsd": 249,
+      "description": "20% off",
       "sessionTiers": [
         {
-          "sessions": 1,
-          "priceUsd": 249
+          "priceUsd": 249,
+          "sessions": 1
         },
         {
-          "sessions": 5,
-          "priceUsd": 999
+          "priceUsd": 999,
+          "sessions": 5
         },
         {
-          "sessions": 10,
-          "priceUsd": 1749
+          "priceUsd": 1749,
+          "sessions": 10
         }
-      ],
-      "description": "20% off",
-      "active": true
+      ]
     },
     {
       "id": "srv-41",
       "name": "Juvelook Skin",
+      "active": true,
       "category": "biostimulator",
       "priceUsd": 449,
       "sessionTiers": [
         {
-          "sessions": 1,
-          "priceUsd": 449
+          "priceUsd": 449,
+          "sessions": 1
         },
         {
-          "sessions": 3,
-          "priceUsd": 1219
+          "priceUsd": 1219,
+          "sessions": 3
         }
-      ],
-      "active": true
+      ]
     },
     {
       "id": "srv-42",
       "name": "Juvelook Volume",
+      "active": true,
       "category": "biostimulator",
       "priceUsd": 449,
       "sessionTiers": [
         {
-          "sessions": 1,
-          "priceUsd": 449
+          "priceUsd": 449,
+          "sessions": 1
         },
         {
-          "sessions": 3,
-          "priceUsd": 1219
+          "priceUsd": 1219,
+          "sessions": 3
         }
-      ],
-      "active": true
+      ]
     },
     {
       "id": "srv-43",
       "name": "LED Light Therapy",
+      "active": true,
       "category": "laser",
       "priceUsd": 29,
+      "description": "20% off",
       "sessionTiers": [
         {
-          "sessions": 1,
-          "priceUsd": 29
+          "priceUsd": 29,
+          "sessions": 1
         },
         {
-          "sessions": 5,
-          "priceUsd": 119
+          "priceUsd": 119,
+          "sessions": 5
         },
         {
-          "sessions": 10,
-          "priceUsd": 199
+          "priceUsd": 199,
+          "sessions": 10
         }
-      ],
-      "description": "20% off",
-      "active": true
+      ]
     },
     {
       "id": "srv-44",
       "name": "LLLT",
+      "active": true,
       "category": "laser",
       "priceUsd": 19,
+      "description": "20% off",
       "sessionTiers": [
         {
-          "sessions": 1,
-          "priceUsd": 19
+          "priceUsd": 19,
+          "sessions": 1
         },
         {
-          "sessions": 5,
-          "priceUsd": 79
+          "priceUsd": 79,
+          "sessions": 5
         },
         {
-          "sessions": 10,
-          "priceUsd": 139
+          "priceUsd": 139,
+          "sessions": 10
         }
-      ],
-      "description": "20% off",
-      "active": true
+      ]
     },
     {
       "id": "srv-45",
       "name": "Lypolysis (Belly+Waist )",
+      "active": true,
       "category": "lipo injection",
       "priceUsd": 199,
       "sessionTiers": [
         {
-          "sessions": 1,
-          "priceUsd": 199
+          "priceUsd": 199,
+          "sessions": 1
         },
         {
-          "sessions": 5,
-          "priceUsd": 799
+          "priceUsd": 799,
+          "sessions": 5
         },
         {
-          "sessions": 10,
-          "priceUsd": 1299
+          "priceUsd": 1299,
+          "sessions": 10
         }
-      ],
-      "active": true
+      ]
     },
     {
       "id": "srv-46",
       "name": "Lypolysis (Thigh)",
+      "active": true,
       "category": "lipo injection",
       "priceUsd": 199,
       "sessionTiers": [
         {
-          "sessions": 1,
-          "priceUsd": 199
+          "priceUsd": 199,
+          "sessions": 1
         },
         {
-          "sessions": 5,
-          "priceUsd": 799
+          "priceUsd": 799,
+          "sessions": 5
         },
         {
-          "sessions": 10,
-          "priceUsd": 1299
+          "priceUsd": 1299,
+          "sessions": 10
         }
-      ],
-      "active": true
+      ]
     },
     {
       "id": "srv-47",
       "name": "Lypolysis Bra fat",
+      "active": true,
       "category": "lipo injection",
       "priceUsd": 149,
       "sessionTiers": [
         {
-          "sessions": 1,
-          "priceUsd": 149
+          "priceUsd": 149,
+          "sessions": 1
         },
         {
-          "sessions": 5,
-          "priceUsd": 599
+          "priceUsd": 599,
+          "sessions": 5
         },
         {
-          "sessions": 10,
-          "priceUsd": 999
+          "priceUsd": 999,
+          "sessions": 10
         }
-      ],
-      "active": true
+      ]
     },
     {
       "id": "srv-48",
       "name": "Lypolysis Double Chin",
+      "active": true,
       "category": "lipo injection",
       "priceUsd": 149,
       "sessionTiers": [
         {
-          "sessions": 1,
-          "priceUsd": 149
+          "priceUsd": 149,
+          "sessions": 1
         },
         {
-          "sessions": 5,
-          "priceUsd": 599
+          "priceUsd": 599,
+          "sessions": 5
         },
         {
-          "sessions": 10,
-          "priceUsd": 999
+          "priceUsd": 999,
+          "sessions": 10
         }
-      ],
-      "active": true
+      ]
     },
     {
       "id": "srv-49",
       "name": "Lypolysis Upper Arm",
+      "active": true,
       "category": "lipo injection",
       "priceUsd": 149,
       "sessionTiers": [
         {
-          "sessions": 1,
-          "priceUsd": 149
+          "priceUsd": 149,
+          "sessions": 1
         },
         {
-          "sessions": 5,
-          "priceUsd": 599
+          "priceUsd": 599,
+          "sessions": 5
         },
         {
-          "sessions": 10,
-          "priceUsd": 999
+          "priceUsd": 999,
+          "sessions": 10
         }
-      ],
-      "active": true
+      ]
     },
     {
       "id": "srv-50",
       "name": "McCoom 7",
+      "active": true,
       "category": "biostimulator",
       "priceUsd": 349,
       "sessionTiers": [
         {
-          "sessions": 1,
-          "priceUsd": 349
+          "priceUsd": 349,
+          "sessions": 1
         },
         {
-          "sessions": 3,
-          "priceUsd": 949
+          "priceUsd": 949,
+          "sessions": 3
         }
-      ],
-      "active": true
+      ]
     },
     {
       "id": "srv-75",
       "name": "Melasma Package Level 2",
+      "active": true,
       "category": "package",
       "priceUsd": 159,
       "sessionTiers": [
         {
-          "sessions": 1,
-          "priceUsd": 159
+          "priceUsd": 159,
+          "sessions": 1
         },
         {
-          "sessions": 3,
-          "priceUsd": 429
+          "priceUsd": 429,
+          "sessions": 3
         },
         {
-          "sessions": 5,
-          "priceUsd": 599
+          "priceUsd": 599,
+          "sessions": 5
         }
-      ],
-      "active": true
+      ]
     },
     {
       "id": "srv-76",
       "name": "Melasma Package Level 3",
+      "active": true,
       "category": "package",
       "priceUsd": 259,
       "sessionTiers": [
         {
-          "sessions": 1,
-          "priceUsd": 259
+          "priceUsd": 259,
+          "sessions": 1
         },
         {
-          "sessions": 3,
-          "priceUsd": 699
+          "priceUsd": 699,
+          "sessions": 3
         },
         {
-          "sessions": 5,
-          "priceUsd": 1039
+          "priceUsd": 1039,
+          "sessions": 5
         }
-      ],
-      "active": true
+      ]
     },
     {
       "id": "srv-77",
       "name": "Melasma Package Level 4",
+      "active": true,
       "category": "package",
       "priceUsd": 299,
       "sessionTiers": [
         {
-          "sessions": 1,
-          "priceUsd": 299
+          "priceUsd": 299,
+          "sessions": 1
         },
         {
-          "sessions": 3,
-          "priceUsd": 809
+          "priceUsd": 809,
+          "sessions": 3
         },
         {
-          "sessions": 5,
-          "priceUsd": 1199
+          "priceUsd": 1199,
+          "sessions": 5
         }
-      ],
-      "active": true
+      ]
     },
     {
       "id": "srv-74",
       "name": "Melasma Package Level I",
+      "active": true,
       "category": "package",
       "priceUsd": 119,
       "sessionTiers": [
         {
-          "sessions": 1,
-          "priceUsd": 119
+          "priceUsd": 119,
+          "sessions": 1
         },
         {
-          "sessions": 3,
-          "priceUsd": 329
+          "priceUsd": 329,
+          "sessions": 3
         },
         {
-          "sessions": 5,
-          "priceUsd": 499
+          "priceUsd": 499,
+          "sessions": 5
         }
-      ],
-      "active": true
+      ]
     },
     {
       "id": "srv-51",
       "name": "NCTF",
+      "active": true,
       "category": "skinbooster",
       "priceUsd": 179,
+      "description": "Save 10%",
       "sessionTiers": [
         {
-          "sessions": 1,
-          "priceUsd": 179
+          "priceUsd": 179,
+          "sessions": 1
         },
         {
-          "sessions": 3,
-          "priceUsd": 489
+          "priceUsd": 489,
+          "sessions": 3
         },
         {
-          "sessions": 5,
-          "priceUsd": 759
+          "priceUsd": 759,
+          "sessions": 5
         }
       ],
-      "description": "Save 10%",
-      "active": true,
-      "discount": {
-        "active": true,
-        "scheme": "bonus_sessions",
-        "value": 10,
-        "buySessions": 3,
-        "bonusRewards": [
-          {
-            "id": "rew-1798475680553-akut",
-            "kind": "service",
-            "itemId": "srv-21",
-            "itemName": "Filler (1cc)",
-            "qty": 1
-          },
-          {
-            "id": "rew-1798475699185-cwcf",
-            "kind": "service",
-            "itemId": "srv-39",
-            "itemName": "IV drip (Japan)",
-            "qty": 2
-          },
-          {
-            "id": "rew-1798475711042-c06d",
-            "kind": "service",
-            "itemId": "srv-52",
-            "itemName": "Olidia",
-            "qty": 5
-          }
-        ],
-        "hasDateRange": false
-      },
-      "discountPercent": 0
+      "discountPercent": 0,
+      "tierDiscounts": {
+        "1": {
+          "active": true,
+          "scheme": "bonus_sessions",
+          "value": 0,
+          "hasDateRange": false,
+          "buySessions": 1,
+          "bonusRewards": [
+            {
+              "id": "rew-1798478537427-xukl",
+              "kind": "service",
+              "itemId": "srv-51",
+              "itemName": "NCTF",
+              "qty": 1
+            },
+            {
+              "id": "rew-1798478545228-vpcu",
+              "kind": "service",
+              "itemId": "srv-39",
+              "itemName": "IV drip (Japan)",
+              "qty": 2
+            },
+            {
+              "id": "rew-1798478555679-iqux",
+              "kind": "service",
+              "itemId": "srv-60",
+              "itemName": "Pico Rejuvenation",
+              "qty": 4
+            }
+          ],
+          "title": "NCTF SUPER SALE "
+        }
+      }
     },
     {
       "id": "srv-52",
       "name": "Olidia",
+      "active": true,
       "category": "biostimulator",
       "priceUsd": 399,
       "sessionTiers": [
         {
-          "sessions": 1,
-          "priceUsd": 399
+          "priceUsd": 399,
+          "sessions": 1
         },
         {
-          "sessions": 3,
-          "priceUsd": 1077
+          "priceUsd": 1077,
+          "sessions": 3
         }
-      ],
-      "active": true
+      ]
     },
     {
       "id": "srv-53",
       "name": "PICO (Back Carbon Peel)",
+      "active": true,
       "category": "laser",
       "priceUsd": 149,
       "sessionTiers": [
         {
-          "sessions": 1,
-          "priceUsd": 149
+          "priceUsd": 149,
+          "sessions": 1
         },
         {
-          "sessions": 3,
-          "priceUsd": 409
+          "priceUsd": 409,
+          "sessions": 3
         },
         {
-          "sessions": 5,
-          "priceUsd": 599
+          "priceUsd": 599,
+          "sessions": 5
         }
-      ],
-      "active": true
+      ]
     },
     {
       "id": "srv-54",
       "name": "PICO (Facial Carbon Peel)",
+      "active": true,
       "category": "laser",
       "priceUsd": 99,
+      "description": "10%",
       "sessionTiers": [
         {
-          "sessions": 1,
-          "priceUsd": 99
+          "priceUsd": 99,
+          "sessions": 1
         },
         {
-          "sessions": 3,
-          "priceUsd": 269
+          "priceUsd": 269,
+          "sessions": 3
         },
         {
-          "sessions": 5,
-          "priceUsd": 399
+          "priceUsd": 399,
+          "sessions": 5
         }
-      ],
-      "description": "10%",
-      "active": true
+      ]
     },
     {
       "id": "srv-55",
       "name": "PICO (Freckle , Melasma, Nevus)",
+      "active": true,
       "category": "laser",
       "priceUsd": 99,
+      "description": "10% off",
       "sessionTiers": [
         {
-          "sessions": 1,
-          "priceUsd": 99
+          "priceUsd": 99,
+          "sessions": 1
         },
         {
-          "sessions": 3,
-          "priceUsd": 270
+          "priceUsd": 270,
+          "sessions": 3
         },
         {
-          "sessions": 5,
-          "priceUsd": 400
+          "priceUsd": 400,
+          "sessions": 5
         },
         {
-          "sessions": 10,
-          "priceUsd": 700
+          "priceUsd": 700,
+          "sessions": 10
         }
-      ],
-      "description": "10% off",
-      "active": true
+      ]
     },
     {
       "id": "srv-56",
       "name": "PICO (Underarm carbon peel)",
+      "active": true,
       "category": "laser",
       "priceUsd": 89,
       "sessionTiers": [
         {
-          "sessions": 1,
-          "priceUsd": 89
+          "priceUsd": 89,
+          "sessions": 1
         },
         {
-          "sessions": 3,
-          "priceUsd": 239
+          "priceUsd": 239,
+          "sessions": 3
         },
         {
-          "sessions": 5,
-          "priceUsd": 359
+          "priceUsd": 359,
+          "sessions": 5
         }
-      ],
-      "active": true
+      ]
     },
     {
       "id": "srv-60",
       "name": "Pico Rejuvenation",
+      "active": true,
       "category": "laser",
       "priceUsd": 99,
       "sessionTiers": [
         {
-          "sessions": 1,
-          "priceUsd": 99
+          "priceUsd": 99,
+          "sessions": 1
         },
         {
-          "sessions": 3,
-          "priceUsd": 269
+          "priceUsd": 269,
+          "sessions": 3
         },
         {
-          "sessions": 5,
-          "priceUsd": 399
+          "priceUsd": 399,
+          "sessions": 5
         }
-      ],
-      "active": true
+      ]
     },
     {
       "id": "srv-58",
       "name": "Pico-Eyebrow tatoo removal",
+      "active": true,
       "category": "laser",
       "priceUsd": 49,
+      "description": "1 session",
       "sessionTiers": [
         {
-          "sessions": 1,
-          "priceUsd": 49
+          "priceUsd": 49,
+          "sessions": 1
         },
         {
-          "sessions": 3,
-          "priceUsd": 129
+          "priceUsd": 129,
+          "sessions": 3
         },
         {
-          "sessions": 5,
-          "priceUsd": 199
+          "priceUsd": 199,
+          "sessions": 5
         },
         {
-          "sessions": 10,
-          "priceUsd": 349
+          "priceUsd": 349,
+          "sessions": 10
         }
-      ],
-      "description": "1 session",
-      "active": true
+      ]
     },
     {
       "id": "srv-57",
       "name": "PICO( Lip whitening) 3 sessions",
+      "active": true,
       "category": "laser",
-      "priceUsd": 129,
-      "active": true
+      "priceUsd": 129
     },
     {
       "id": "srv-61",
       "name": "Profhilo",
+      "active": true,
       "category": "skinbooster",
       "priceUsd": 449,
+      "description": "10%",
       "sessionTiers": [
         {
-          "sessions": 1,
-          "priceUsd": 449
+          "priceUsd": 449,
+          "sessions": 1
         },
         {
-          "sessions": 3,
-          "priceUsd": 1219
+          "priceUsd": 1219,
+          "sessions": 3
         },
         {
-          "sessions": 5,
-          "priceUsd": 1799
+          "priceUsd": 1799,
+          "sessions": 5
         }
-      ],
-      "description": "10%",
-      "active": true
+      ]
     },
     {
       "id": "srv-62",
       "name": "Profhilo Structura",
+      "active": true,
       "category": "skinbooster",
       "priceUsd": 619,
       "sessionTiers": [
         {
-          "sessions": 1,
-          "priceUsd": 619
+          "priceUsd": 619,
+          "sessions": 1
         },
         {
-          "sessions": 3,
-          "priceUsd": 1659
+          "priceUsd": 1659,
+          "sessions": 3
         },
         {
-          "sessions": 5,
-          "priceUsd": 2629
+          "priceUsd": 2629,
+          "sessions": 5
         }
-      ],
-      "active": true
+      ]
     },
     {
       "id": "srv-59",
       "name": "PRP",
+      "active": true,
       "category": "prp",
       "priceUsd": 69,
       "sessionTiers": [
         {
-          "sessions": 1,
-          "priceUsd": 69
+          "priceUsd": 69,
+          "sessions": 1
         },
         {
-          "sessions": 3,
-          "priceUsd": 189
+          "priceUsd": 189,
+          "sessions": 3
         },
         {
-          "sessions": 5,
-          "priceUsd": 299
+          "priceUsd": 299,
+          "sessions": 5
         }
-      ],
-      "active": true
+      ]
     },
     {
       "id": "srv-63",
       "name": "Re2O",
+      "active": true,
       "category": "skinbooster",
       "priceUsd": 499,
       "sessionTiers": [
         {
-          "sessions": 1,
-          "priceUsd": 499
+          "priceUsd": 499,
+          "sessions": 1
         },
         {
-          "sessions": 3,
-          "priceUsd": 1349
+          "priceUsd": 1349,
+          "sessions": 3
         },
         {
-          "sessions": 5,
-          "priceUsd": 2119
+          "priceUsd": 2119,
+          "sessions": 5
         }
-      ],
-      "active": true
+      ]
     },
     {
       "id": "srv-82",
       "name": "Refrax CO2 Full Face",
+      "active": true,
       "category": "package",
       "priceUsd": 139,
       "sessionTiers": [
         {
-          "sessions": 1,
-          "priceUsd": 139
+          "priceUsd": 139,
+          "sessions": 1
         },
         {
-          "sessions": 3,
-          "priceUsd": 379
+          "priceUsd": 379,
+          "sessions": 3
         },
         {
-          "sessions": 5,
-          "priceUsd": 559
+          "priceUsd": 559,
+          "sessions": 5
         }
-      ],
-      "active": true
+      ]
     },
     {
       "id": "srv-83",
       "name": "Refrax CO2 Half Face",
+      "active": true,
       "category": "package",
       "priceUsd": 89,
       "sessionTiers": [
         {
-          "sessions": 1,
-          "priceUsd": 89
+          "priceUsd": 89,
+          "sessions": 1
         },
         {
-          "sessions": 3,
-          "priceUsd": 239
+          "priceUsd": 239,
+          "sessions": 3
         },
         {
-          "sessions": 5,
-          "priceUsd": 359
+          "priceUsd": 359,
+          "sessions": 5
         }
-      ],
-      "active": true
+      ]
     },
     {
       "id": "srv-84",
       "name": "Refrax CO2 Plus Full Face",
+      "active": true,
       "category": "package",
       "priceUsd": 199,
+      "description": "Co2 + Meso(PN)",
       "sessionTiers": [
         {
-          "sessions": 1,
-          "priceUsd": 199
+          "priceUsd": 199,
+          "sessions": 1
         },
         {
-          "sessions": 3,
-          "priceUsd": 539
+          "priceUsd": 539,
+          "sessions": 3
         },
         {
-          "sessions": 5,
-          "priceUsd": 799
+          "priceUsd": 799,
+          "sessions": 5
         }
-      ],
-      "description": "Co2 + Meso(PN)",
-      "active": true
+      ]
     },
     {
       "id": "srv-85",
       "name": "Refrax CO2 Premium Full Face",
+      "active": true,
       "category": "package",
       "priceUsd": 419,
+      "description": "CO2 + Juvelook",
       "sessionTiers": [
         {
-          "sessions": 1,
-          "priceUsd": 419
+          "priceUsd": 419,
+          "sessions": 1
         },
         {
-          "sessions": 3,
-          "priceUsd": 1129
+          "priceUsd": 1129,
+          "sessions": 3
         },
         {
-          "sessions": 5,
-          "priceUsd": 2089
+          "priceUsd": 2089,
+          "sessions": 5
         }
-      ],
-      "description": "CO2 + Juvelook",
-      "active": true
+      ]
     },
     {
       "id": "srv-64",
       "name": "Rejuran Healer",
+      "active": true,
       "category": "skinbooster",
       "priceUsd": 199,
+      "description": "10%",
       "sessionTiers": [
         {
-          "sessions": 1,
-          "priceUsd": 199
+          "priceUsd": 199,
+          "sessions": 1
         },
         {
-          "sessions": 3,
-          "priceUsd": 539
+          "priceUsd": 539,
+          "sessions": 3
         },
         {
-          "sessions": 5,
-          "priceUsd": 849
+          "priceUsd": 849,
+          "sessions": 5
         }
-      ],
-      "description": "10%",
-      "active": true
+      ]
     },
     {
       "id": "srv-65",
       "name": "Rejuran I",
+      "active": true,
       "category": "skinbooster",
       "priceUsd": 199,
+      "description": "10%",
       "sessionTiers": [
         {
-          "sessions": 1,
-          "priceUsd": 199
+          "priceUsd": 199,
+          "sessions": 1
         },
         {
-          "sessions": 3,
-          "priceUsd": 539
+          "priceUsd": 539,
+          "sessions": 3
         },
         {
-          "sessions": 5,
-          "priceUsd": 849
+          "priceUsd": 849,
+          "sessions": 5
         }
-      ],
-      "description": "10%",
-      "active": true
+      ]
     },
     {
       "id": "srv-66",
       "name": "Sculptra",
+      "active": true,
       "category": "biostimulator",
       "priceUsd": 649,
       "sessionTiers": [
         {
-          "sessions": 1,
-          "priceUsd": 649
+          "priceUsd": 649,
+          "sessions": 1
         },
         {
-          "sessions": 3,
-          "priceUsd": 1759
+          "priceUsd": 1759,
+          "sessions": 3
         }
-      ],
-      "active": true
+      ]
     },
     {
       "id": "srv-67",
       "name": "Spa-Armpit Radiant Treatment",
+      "active": true,
       "category": "spa",
       "priceUsd": 69,
+      "description": "Exfoliate + VitC (vial) + Spirulina powder + Microneedling pen + Whitening Mask",
       "sessionTiers": [
         {
-          "sessions": 1,
-          "priceUsd": 69
+          "priceUsd": 69,
+          "sessions": 1
         },
         {
-          "sessions": 5,
-          "priceUsd": 239
+          "priceUsd": 239,
+          "sessions": 5
         },
         {
-          "sessions": 10,
-          "priceUsd": 409
+          "priceUsd": 409,
+          "sessions": 10
         }
-      ],
-      "description": "Exfoliate + VitC (vial) + Spirulina powder + Microneedling pen + Whitening Mask",
-      "active": true
+      ]
     },
     {
       "id": "srv-68",
       "name": "Spa-Classic Skin Detox",
+      "active": true,
       "category": "spa",
       "priceUsd": 29,
+      "description": "Clean + Exfoliation + Acne Extraction + Soothing Mask",
       "sessionTiers": [
         {
-          "sessions": 1,
-          "priceUsd": 29
+          "priceUsd": 29,
+          "sessions": 1
         },
         {
-          "sessions": 5,
-          "priceUsd": 99
+          "priceUsd": 99,
+          "sessions": 5
         },
         {
-          "sessions": 10,
-          "priceUsd": 179
+          "priceUsd": 179,
+          "sessions": 10
         }
-      ],
-      "description": "Clean + Exfoliation + Acne Extraction + Soothing Mask",
-      "active": true
+      ]
     },
     {
       "id": "srv-69",
       "name": "Spa-Pharmology Anti-Aging Therapy",
+      "active": true,
       "category": "spa",
       "priceUsd": 69,
+      "description": "Pharmology AP-1+ Modeling mask",
       "sessionTiers": [
         {
-          "sessions": 1,
-          "priceUsd": 69
+          "priceUsd": 69,
+          "sessions": 1
         },
         {
-          "sessions": 5,
-          "priceUsd": 239
+          "priceUsd": 239,
+          "sessions": 5
         },
         {
-          "sessions": 10,
-          "priceUsd": 409
+          "priceUsd": 409,
+          "sessions": 10
         }
-      ],
-      "description": "Pharmology AP-1+ Modeling mask",
-      "active": true
+      ]
     },
     {
       "id": "srv-70",
       "name": "Spa-Pharmology Repair therapy",
+      "active": true,
       "category": "spa",
       "priceUsd": 69,
+      "description": "Pharmology EN-1+ Modeling mask",
       "sessionTiers": [
         {
-          "sessions": 1,
-          "priceUsd": 69
+          "priceUsd": 69,
+          "sessions": 1
         },
         {
-          "sessions": 5,
-          "priceUsd": 239
+          "priceUsd": 239,
+          "sessions": 5
         },
         {
-          "sessions": 10,
-          "priceUsd": 409
+          "priceUsd": 409,
+          "sessions": 10
         }
-      ],
-      "description": "Pharmology EN-1+ Modeling mask",
-      "active": true
+      ]
     },
     {
       "id": "srv-71",
       "name": "Spa-Refine Soothing Glow Therapy",
+      "active": true,
       "category": "spa",
       "priceUsd": 39,
+      "description": "Clean + Exfoliation + Acne Extraction +Vit C /Cryogel +X5 ampule +Soothing Mask",
       "sessionTiers": [
         {
-          "sessions": 1,
-          "priceUsd": 39
+          "priceUsd": 39,
+          "sessions": 1
         },
         {
-          "sessions": 5,
-          "priceUsd": 139
+          "priceUsd": 139,
+          "sessions": 5
         },
         {
-          "sessions": 10,
-          "priceUsd": 239
+          "priceUsd": 239,
+          "sessions": 10
         }
-      ],
-      "description": "Clean + Exfoliation + Acne Extraction +Vit C /Cryogel +X5 ampule +Soothing Mask",
-      "active": true
+      ]
     },
     {
       "id": "srv-72",
       "name": "Spa-Refine Whitening glow therapy",
+      "active": true,
       "category": "spa",
       "priceUsd": 59,
+      "description": "Clean + Exfoliation + Acne Extraction +Vit-C + X5 ampule+ Whitening Mask (HistoLab) + Modeling mask",
       "sessionTiers": [
         {
-          "sessions": 1,
-          "priceUsd": 59
+          "priceUsd": 59,
+          "sessions": 1
         },
         {
-          "sessions": 5,
-          "priceUsd": 209
+          "priceUsd": 209,
+          "sessions": 5
         },
         {
-          "sessions": 10,
-          "priceUsd": 359
+          "priceUsd": 359,
+          "sessions": 10
         }
-      ],
-      "description": "Clean + Exfoliation + Acne Extraction +Vit-C + X5 ampule+ Whitening Mask (HistoLab) + Modeling mask",
-      "active": true
+      ]
     },
     {
       "id": "srv-23",
       "name": "WL- Spatina 1st month",
+      "active": true,
       "category": "tirzepatide",
-      "priceUsd": 449,
-      "active": true
+      "priceUsd": 449
     },
     {
       "id": "srv-24",
       "name": "WL- Spatina 3months package",
+      "active": true,
       "category": "tirzepatide",
-      "priceUsd": 1319,
-      "active": true
+      "priceUsd": 1319
     },
     {
       "id": "srv-25",
       "name": "WL-Mounjaro 1st month",
+      "active": true,
       "category": "tirzepatide",
-      "priceUsd": 629,
-      "active": true
+      "priceUsd": 629
     },
     {
       "id": "srv-26",
       "name": "WL-Mounjaro 2nd month",
+      "active": true,
       "category": "tirzepatide",
-      "priceUsd": 869,
-      "active": true
+      "priceUsd": 869
     },
     {
       "id": "srv-27",
       "name": "WL-Mounjaro 3month Package",
+      "active": true,
       "category": "tirzepatide",
-      "priceUsd": 2349,
-      "active": true
+      "priceUsd": 2349
     },
     {
       "id": "srv-28",
       "name": "WL-Mounjaro 3rd month",
+      "active": true,
       "category": "tirzepatide",
-      "priceUsd": 1109,
-      "active": true
+      "priceUsd": 1109
     },
     {
       "id": "srv-29",
       "name": "WL-Spatina 2nd months",
+      "active": true,
       "category": "tirzepatide",
-      "priceUsd": 489,
-      "active": true
+      "priceUsd": 489
     },
     {
       "id": "srv-30",
       "name": "WL-Spatina 3rd months",
+      "active": true,
       "category": "tirzepatide",
-      "priceUsd": 529,
-      "active": true
+      "priceUsd": 529
     },
     {
       "id": "srv-73",
       "name": "YF PN+",
+      "active": true,
       "category": "skinbooster",
       "priceUsd": 159,
+      "description": "Save 10%",
       "sessionTiers": [
         {
-          "sessions": 1,
-          "priceUsd": 159
+          "priceUsd": 159,
+          "sessions": 1
         },
         {
-          "sessions": 3,
-          "priceUsd": 429
+          "priceUsd": 429,
+          "sessions": 3
         },
         {
-          "sessions": 5,
-          "priceUsd": 679
+          "priceUsd": 679,
+          "sessions": 5
         }
-      ],
-      "description": "Save 10%",
-      "active": true
+      ]
     }
   ],
   "refine_mock_patients_v1": [
     {
-      "name": "TEst 2",
+      "name": "Test",
       "phone": "-",
       "gender": "Female",
       "allergies": [],
       "isPackageMember": false,
       "consentSigned": true,
-      "consentDate": "2026-12-28",
-      "id": "pat-1798476129316-517",
-      "code": "P0002",
-      "createdAt": "2026-12-28"
-    },
-    {
-      "id": "pat-1798476067812-865",
+      "consentDate": "2026-12-29",
+      "id": "pat-1798477329659-30",
       "code": "P0001",
-      "name": "Test",
-      "phone": "-",
-      "gender": "Female",
-      "allergies": [],
-      "createdAt": "2026-12-28",
-      "consentDate": "2026-12-28",
-      "consentSigned": true,
-      "isPackageMember": false
+      "createdAt": "2026-12-29"
     }
   ],
   "refine_mock_inventory_v1": [

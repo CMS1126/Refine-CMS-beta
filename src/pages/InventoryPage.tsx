@@ -22,7 +22,6 @@ import { services } from '../services';
 import type {
   BundledInventoryEntry,
   BundledServiceEntry,
-  DiscountSchemeType,
   InventoryItem,
   ServiceDiscount,
   ServiceItem,
@@ -33,6 +32,8 @@ import {
   formatDiscountBadgeSummary,
   formatInventoryDiscountBadgeSummary,
   getDiscountStatus,
+  getEffectiveDiscountForSession,
+  getMatchingBonusRewards,
   getNormalizedDiscount,
   getNormalizedInventoryDiscount,
 } from '../utils/discounts';
@@ -65,21 +66,13 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
   const [addCatOpen, setAddCatOpen] = useState(false);
   const [newCatName, setNewCatName] = useState('');
 
-  // Service Discount Modal (Services)
+  // Service Discount Modal (Per-Session-Tier Discounts)
   const [discTarget, setDiscTarget] = useState<ServiceItem | null>(null);
-  const [discScheme, setDiscScheme] = useState<DiscountSchemeType>('percent');
-  const [discTitle, setDiscTitle] = useState('');
-  const [discVal, setDiscVal] = useState('10');
-  const [discBuySess, setDiscBuySess] = useState('3');
-  const [discBonusSess, setDiscBonusSess] = useState('1');
-  const [discBonusRewards, setDiscBonusRewards] = useState<NonNullable<ServiceDiscount['bonusRewards']>>([]);
+  const [tierDiscountsDraft, setTierDiscountsDraft] = useState<Record<number, ServiceDiscount>>({});
+  const [activeTierSess, setActiveTierSess] = useState<number>(1);
   const [rewardKind, setRewardKind] = useState<'service' | 'inventory'>('service');
   const [rewardItemId, setRewardItemId] = useState('');
   const [rewardQty, setRewardQty] = useState('1');
-  const [discSessionsScope, setDiscSessionsScope] = useState<number[]>([]);
-  const [discHasDates, setDiscHasDates] = useState(false);
-  const [discStart, setDiscStart] = useState('');
-  const [discEnd, setDiscEnd] = useState('');
   const [discApplyCategory, setDiscApplyCategory] = useState(false);
   const [bundledServices, setBundledServices] = useState<BundledServiceEntry[]>([]);
   const [bundledInventory, setBundledInventory] = useState<BundledInventoryEntry[]>([]);
@@ -424,86 +417,80 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
   };
 
   const openDiscountModal = (service: ServiceItem) => {
-    const existing = getNormalizedDiscount(service);
+    const tiers =
+      service.sessionTiers && service.sessionTiers.length > 0
+        ? service.sessionTiers
+        : [{ sessions: 1, priceUsd: service.priceUsd }];
+    const initial: Record<number, ServiceDiscount> = {};
+    const legacy = getNormalizedDiscount(service);
+    for (const tier of tiers) {
+      const existingTier = service.tierDiscounts?.[tier.sessions];
+      if (existingTier) {
+        initial[tier.sessions] = { ...existingTier };
+      } else if (legacy) {
+        const applies =
+          !legacy.applicableSessions ||
+          legacy.applicableSessions.length === 0 ||
+          legacy.applicableSessions.includes(tier.sessions);
+        if (applies) {
+          initial[tier.sessions] = { ...legacy, applicableSessions: undefined };
+        }
+      }
+    }
     setDiscTarget(service);
     setDiscApplyCategory(false);
-    if (existing) {
-      setDiscScheme(existing.scheme);
-      setDiscTitle(existing.title ?? '');
-      setDiscVal(String(existing.value ?? 10));
-      setDiscBuySess(String(existing.buySessions ?? 3));
-      setDiscBonusSess(String(existing.bonusSessions ?? 1));
-      setDiscBonusRewards(existing.bonusRewards ?? []);
-      setRewardKind('service');
-      setRewardItemId('');
-      setRewardQty('1');
-      setDiscSessionsScope(existing.applicableSessions ?? []);
-      setDiscHasDates(Boolean(existing.hasDateRange));
-      setDiscStart(existing.startDate ?? getTodayIso());
-      setDiscEnd(existing.endDate ?? addDays(getTodayIso(), 30));
-    } else {
-      setDiscScheme('percent');
-      setDiscTitle('');
-      setDiscVal('10');
-      setDiscBuySess(
-        service.sessionTiers && service.sessionTiers.length > 1
-          ? String(service.sessionTiers[1]?.sessions ?? 3)
-          : '1'
-      );
-      setDiscBonusSess('1');
-      setDiscBonusRewards([]);
-      setRewardKind('service');
-      setRewardItemId('');
-      setRewardQty('1');
-      setDiscSessionsScope([]);
-      setDiscHasDates(false);
-      setDiscStart(getTodayIso());
-      setDiscEnd(addDays(getTodayIso(), 30));
-    }
+    setTierDiscountsDraft(initial);
+    setActiveTierSess(tiers[0].sessions);
+    setRewardKind('service');
+    setRewardItemId('');
+    setRewardQty('1');
   };
 
-  const draftDiscountObject = useMemo((): ServiceDiscount => {
-    return {
-      active: true,
-      scheme: discScheme,
-      title: discTitle.trim() || undefined,
-      value: Math.max(0, Number(discVal) || 0),
-      buySessions: discScheme === 'bonus_sessions' ? Math.max(1, Number(discBuySess) || 1) : undefined,
-      bonusSessions: undefined,
-      bonusRewards:
-        discScheme === 'bonus_sessions' && discBonusRewards.length > 0
-          ? discBonusRewards
-          : undefined,
-      applicableSessions: discSessionsScope.length > 0 ? [...discSessionsScope] : undefined,
-      hasDateRange: discHasDates,
-      startDate: discHasDates ? discStart || undefined : undefined,
-      endDate: discHasDates ? discEnd || undefined : undefined,
-    };
-  }, [
-    discScheme,
-    discTitle,
-    discVal,
-    discBuySess,
-    discBonusSess,
-    discBonusRewards,
-    discSessionsScope,
-    discHasDates,
-    discStart,
-    discEnd,
-  ]);
+  const activeTierDiscount: ServiceDiscount = tierDiscountsDraft[activeTierSess] ?? {
+    active: true,
+    scheme: 'percent',
+    value: 0,
+    hasDateRange: false,
+  };
+
+  const updateActiveTierDiscount = (patch: Partial<ServiceDiscount>) => {
+    setTierDiscountsDraft((prev) => {
+      const cur: ServiceDiscount = prev[activeTierSess] ?? {
+        active: true,
+        scheme: 'percent',
+        value: 0,
+        hasDateRange: false,
+      };
+      return {
+        ...prev,
+        [activeTierSess]: { ...cur, ...patch, active: true },
+      };
+    });
+  };
 
   const handleSaveDiscount = async (e: FormEvent) => {
     e.preventDefault();
     if (!discTarget) return;
-    if (discScheme !== 'bonus_sessions' && (Number(discVal) || 0) <= 0) {
+
+    const cleanTierDiscounts: Record<number, ServiceDiscount> = {};
+    for (const [sessStr, disc] of Object.entries(tierDiscountsDraft)) {
+      const st = getDiscountStatus(disc);
+      if (st !== 'none') {
+        cleanTierDiscounts[Number(sessStr)] = { ...disc, applicableSessions: undefined };
+      }
+    }
+
+    const hasAny = Object.keys(cleanTierDiscounts).length > 0;
+    if (!hasAny) {
       await handleClearDiscount();
       return;
     }
 
     if (discApplyCategory) {
+      const firstDisc = Object.values(cleanTierDiscounts)[0];
       const updatedCount = await services.inventory.applyDiscountToCategory(
         discTarget.category,
-        draftDiscountObject
+        firstDisc
       );
       setDiscTarget(null);
       await loadData();
@@ -512,20 +499,16 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
     }
 
     await services.inventory.updateServiceItem(discTarget.id, {
-      discount: draftDiscountObject,
-      discountTitle: draftDiscountObject.title,
-      discountPercent:
-        draftDiscountObject.scheme === 'percent' ? draftDiscountObject.value : 0,
-      discountStart: draftDiscountObject.hasDateRange
-        ? draftDiscountObject.startDate
-        : undefined,
-      discountEnd: draftDiscountObject.hasDateRange
-        ? draftDiscountObject.endDate
-        : undefined,
+      tierDiscounts: cleanTierDiscounts,
+      discount: undefined,
+      discountTitle: undefined,
+      discountPercent: 0,
+      discountStart: undefined,
+      discountEnd: undefined,
     });
     setDiscTarget(null);
     await loadData();
-    showToast(`Discount saved for ${discTarget.name}`);
+    showToast(`Discounts saved for ${discTarget.name}`);
   };
 
   const handleClearDiscount = async () => {
@@ -541,6 +524,7 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
       return;
     }
     await services.inventory.updateServiceItem(discTarget.id, {
+      tierDiscounts: undefined,
       discount: undefined,
       discountTitle: undefined,
       discountPercent: 0,
@@ -893,7 +877,6 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
                     </td>
                     <td className="mono" style={{ fontWeight: 700, color: 'var(--action-blue)' }}>
                       {(() => {
-                        const activeDisc = getNormalizedDiscount(s);
                         if (s.sessionTiers && s.sessionTiers.length > 1) {
                           return (
                             <select
@@ -910,8 +893,9 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
                               defaultValue={String(s.sessionTiers[0].sessions)}
                             >
                               {s.sessionTiers.map((tier) => {
+                                const tierDisc = getEffectiveDiscountForSession(s, tier.sessions);
                                 const calc = computeDiscountForPrice(
-                                  activeDisc,
+                                  tierDisc,
                                   tier.priceUsd,
                                   tier.sessions
                                 );
@@ -922,10 +906,10 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
                                       } — ${formatUsd(calc.finalPriceUsd)} (was ${formatUsd(
                                         tier.priceUsd
                                       )})`
-                                    : calc.isActive && calc.bonusSessions > 0
-                                    ? `${tier.sessions} + ${calc.bonusSessions} Free — ${formatUsd(
-                                        tier.priceUsd
-                                      )}`
+                                    : calc.isActive && calc.badgeLabel
+                                    ? `${tier.sessions} ${
+                                        tier.sessions === 1 ? 'Session' : 'Sessions'
+                                      } — ${formatUsd(tier.priceUsd)} (${calc.badgeLabel})`
                                     : `${tier.sessions} ${
                                         tier.sessions === 1 ? 'Session' : 'Sessions'
                                       } — ${formatUsd(tier.priceUsd)}`;
@@ -938,7 +922,8 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
                             </select>
                           );
                         }
-                        const singleCalc = computeDiscountForPrice(activeDisc, s.priceUsd, 1);
+                        const singleDisc = getEffectiveDiscountForSession(s, 1);
+                        const singleCalc = computeDiscountForPrice(singleDisc, s.priceUsd, 1);
                         if (singleCalc.isActive && singleCalc.savedUsd > 0) {
                           return (
                             <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
@@ -1626,7 +1611,9 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
           size="xl"
           footer={
             <>
-              {discTarget && getNormalizedDiscount(discTarget) && (
+              {discTarget &&
+                (getNormalizedDiscount(discTarget) ||
+                  (discTarget.tierDiscounts && Object.keys(discTarget.tierDiscounts).length > 0)) && (
                 <button
                   type="button"
                   className="btn btn-danger-outline"
@@ -1634,7 +1621,7 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
                   onClick={() => void handleClearDiscount()}
                 >
                   <Trash2 size={14} />
-                  {t('Remove Discount')}
+                  {t('Remove All Discounts')}
                 </button>
               )}
               <button type="button" className="btn" onClick={() => setDiscTarget(null)}>
@@ -1646,15 +1633,117 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
             </>
           }
         >
-          {discTarget && (
+          {discTarget && (() => {
+            const tiers =
+              discTarget.sessionTiers && discTarget.sessionTiers.length > 0
+                ? discTarget.sessionTiers
+                : [{ sessions: 1, priceUsd: discTarget.priceUsd }];
+            const activeTier = tiers.find((t) => t.sessions === activeTierSess) ?? tiers[0];
+            const curRewards = activeTierDiscount.bonusRewards ?? [];
+            return (
             <form
               id="srv-discount-form"
-              style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
+              style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
               onSubmit={handleSaveDiscount}
             >
-              {/* 1. Discount Scheme Selector */}
+              {/* 1. Top-to-Bottom Session Tier Picker */}
               <div className="form-group">
-                <label>{t('Discount Scheme')}</label>
+                <label>{t('Select Session Tier to Configure')}</label>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  {tiers.map((tier) => {
+                    const isSelected = activeTier.sessions === tier.sessions;
+                    const tierDisc = tierDiscountsDraft[tier.sessions];
+                    const calc = computeDiscountForPrice(
+                      tierDisc ?? null,
+                      tier.priceUsd,
+                      tier.sessions,
+                      tierDisc?.hasDateRange && tierDisc.startDate ? tierDisc.startDate : getTodayIso()
+                    );
+                    const tierRew = getMatchingBonusRewards(
+                      tierDisc,
+                      tier.sessions,
+                      tierDisc?.hasDateRange && tierDisc.startDate ? tierDisc.startDate : getTodayIso()
+                    );
+                    return (
+                      <div
+                        key={tier.sessions}
+                        onClick={() => setActiveTierSess(tier.sessions)}
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          padding: '10px 14px',
+                          borderRadius: 10,
+                          cursor: 'pointer',
+                          border: isSelected
+                            ? '1.5px solid var(--action-blue)'
+                            : '1px solid var(--border-color)',
+                          background: isSelected ? 'rgba(37, 99, 235, 0.06)' : 'var(--bg-surface)',
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                          <span style={{ fontWeight: 700, fontSize: 13.5 }}>
+                            {tier.sessions} {tier.sessions === 1 ? 'Session' : 'Sessions'}
+                          </span>
+                          <span className="mono" style={{ fontSize: 13, color: 'var(--text-muted)' }}>
+                            {formatUsd(tier.priceUsd)}
+                          </span>
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                          {calc.isActive && calc.savedUsd > 0 ? (
+                            <span className="badge badge-success mono">
+                              → {formatUsd(calc.finalPriceUsd)} (-{formatUsd(calc.savedUsd)})
+                            </span>
+                          ) : tierRew.length > 0 ? (
+                            <span className="badge badge-success">
+                              Free: {tierRew.map((r) => `${r.itemName} (${r.qty}${r.kind === 'service' ? 's' : 'x'})`).join(', ')}
+                            </span>
+                          ) : (
+                            <span className="badge badge-neutral">No Promo</span>
+                          )}
+                          {tierDisc && getDiscountStatus(tierDisc) !== 'none' && (
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-danger-outline"
+                              title="Clear this tier"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setTierDiscountsDraft((prev) => {
+                                  const next = { ...prev };
+                                  delete next[tier.sessions];
+                                  return next;
+                                });
+                              }}
+                            >
+                              <Trash2 size={12} />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 2. Selected Tier Editor */}
+              <div
+                style={{
+                  padding: 14,
+                  borderRadius: 12,
+                  border: '1px solid var(--border-color)',
+                  background: 'var(--bg-surface-subtle)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 14,
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <strong style={{ fontSize: 13.5, color: 'var(--action-blue)' }}>
+                    Configuring: {activeTier.sessions} {activeTier.sessions === 1 ? 'Session' : 'Sessions'} ({formatUsd(activeTier.priceUsd)})
+                  </strong>
+                </div>
+
+                {/* 4 Discount Schemes */}
                 <div
                   style={{
                     display: 'grid',
@@ -1664,63 +1753,39 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
                 >
                   {(
                     [
-                      {
-                        id: 'percent',
-                        title: t('Percentage Off (%)'),
-                        desc: t('e.g. 10%, 20%, 30% off'),
-                      },
-                      {
-                        id: 'fixed_usd',
-                        title: t('Fixed Amount Off ($)'),
-                        desc: t('e.g. $20, $50, $100 off'),
-                      },
-                      {
-                        id: 'promo_price',
-                        title: t('Special Promo Price ($)'),
-                        desc: t('Set exact sale price'),
-                      },
-                      {
-                        id: 'bonus_sessions',
-                        title: t('Free Bonus Sessions'),
-                        desc: t('Buy X get +Y free sessions'),
-                      },
+                      { id: 'percent', title: t('Percentage Off (%)'), desc: t('e.g. 10%, 20%, 30% off') },
+                      { id: 'fixed_usd', title: t('Fixed Amount Off ($)'), desc: t('e.g. $20, $50, $100 off') },
+                      { id: 'promo_price', title: t('Special Promo Price ($)'), desc: t('Set exact sale price') },
+                      { id: 'bonus_sessions', title: t('Free Bonus Sessions'), desc: t('Free services or inventory items') },
                     ] as const
                   ).map((opt) => {
-                    const active = discScheme === opt.id;
+                    const active = activeTierDiscount.scheme === opt.id;
                     return (
                       <button
                         key={opt.id}
                         type="button"
                         onClick={() => {
-                          setDiscScheme(opt.id);
-                          if (opt.id === 'percent' && Number(discVal) > 100) {
-                            setDiscVal('15');
-                          } else if (opt.id === 'promo_price') {
-                            const base = discTarget.priceUsd;
-                            setDiscVal(String(Math.max(0, Math.round(base * 0.85))));
+                          const nextPatch: Partial<ServiceDiscount> = { scheme: opt.id };
+                          if (opt.id === 'percent' && activeTierDiscount.value > 100) {
+                            nextPatch.value = 15;
+                          } else if (opt.id === 'promo_price' && activeTierDiscount.value <= 0) {
+                            nextPatch.value = Math.max(0, Math.round(activeTier.priceUsd * 0.85));
+                          } else if (opt.id === 'bonus_sessions') {
+                            nextPatch.buySessions = activeTier.sessions;
                           }
+                          updateActiveTierDiscount(nextPatch);
                         }}
                         style={{
                           textAlign: 'left',
                           padding: '10px 12px',
                           borderRadius: 10,
                           cursor: 'pointer',
-                          border: active
-                            ? '1.5px solid var(--action-blue)'
-                            : '1px solid var(--border-color)',
-                          background: active
-                            ? 'rgba(37, 99, 235, 0.08)'
-                            : 'var(--bg-surface)',
+                          border: active ? '1.5px solid var(--action-blue)' : '1px solid var(--border-color)',
+                          background: active ? 'rgba(37, 99, 235, 0.08)' : 'var(--bg-surface)',
                           color: 'var(--text-primary)',
                         }}
                       >
-                        <div
-                          style={{
-                            fontWeight: 700,
-                            fontSize: 13,
-                            color: active ? 'var(--action-blue)' : 'var(--text-primary)',
-                          }}
-                        >
+                        <div style={{ fontWeight: 700, fontSize: 13, color: active ? 'var(--action-blue)' : 'var(--text-primary)' }}>
                           {opt.title}
                         </div>
                         <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 2 }}>
@@ -1730,105 +1795,67 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
                     );
                   })}
                 </div>
-              </div>
 
-              {/* 2. Scheme Value */}
-              {discScheme === 'percent' && (
-                <div className="form-group">
-                  <label>{t('Discount Percentage')}</label>
-                  <input
-                    type="number"
-                    min="1"
-                    max="100"
-                    step="0.5"
-                    className="input mono"
-                    style={{ width: 160, fontWeight: 700, fontSize: 15 }}
-                    value={discVal}
-                    onChange={(e) => setDiscVal(e.target.value)}
-                  />
-                </div>
-              )}
-
-              {discScheme === 'fixed_usd' && (
-                <div className="form-group">
-                  <label>{t('Amount Off ($ USD)')}</label>
-                  <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                {/* Scheme Value */}
+                {activeTierDiscount.scheme === 'percent' && (
+                  <div className="form-group">
+                    <label>{t('Discount Percentage')}</label>
                     <input
                       type="number"
-                      min="1"
+                      min="0"
+                      max="100"
+                      step="0.5"
+                      className="input mono"
+                      style={{ width: 160, fontWeight: 700, fontSize: 15 }}
+                      value={activeTierDiscount.value || ''}
+                      placeholder="e.g. 10"
+                      onChange={(e) => updateActiveTierDiscount({ value: Math.min(100, Math.max(0, Number(e.target.value) || 0)) })}
+                    />
+                  </div>
+                )}
+
+                {activeTierDiscount.scheme === 'fixed_usd' && (
+                  <div className="form-group">
+                    <label>{t('Amount Off ($ USD)')}</label>
+                    <input
+                      type="number"
+                      min="0"
                       step="0.01"
                       className="input mono"
-                      style={{ width: 130, fontWeight: 700 }}
-                      value={discVal}
-                      onChange={(e) => setDiscVal(e.target.value)}
+                      style={{ width: 160, fontWeight: 700, fontSize: 15 }}
+                      value={activeTierDiscount.value || ''}
+                      placeholder="e.g. 20"
+                      onChange={(e) => updateActiveTierDiscount({ value: Math.max(0, Number(e.target.value) || 0) })}
                     />
-                    <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
-                      {[10, 20, 30, 50, 100, 150].map((amt) => (
-                        <button
-                          key={amt}
-                          type="button"
-                          className={`btn btn-sm mono ${
-                            Number(discVal) === amt ? 'btn-blue' : ''
-                          }`}
-                          onClick={() => setDiscVal(String(amt))}
-                        >
-                          -${amt}
-                        </button>
-                      ))}
-                    </div>
                   </div>
-                </div>
-              )}
+                )}
 
-              {discScheme === 'promo_price' && (
-                <div className="form-group">
-                  <label>
-                    {t('Special Promo Price ($ USD)')} ·{' '}
-                    <span className="mono" style={{ color: 'var(--text-muted)', fontWeight: 500 }}>
-                      Base {formatUsd(discTarget.priceUsd)}
-                    </span>
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    className="input mono"
-                    style={{ maxWidth: 180, fontWeight: 700 }}
-                    value={discVal}
-                    onChange={(e) => setDiscVal(e.target.value)}
-                  />
-                </div>
-              )}
-
-              {discScheme === 'bonus_sessions' && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                {activeTierDiscount.scheme === 'promo_price' && (
                   <div className="form-group">
-                    <label>{t('Minimum Sessions Bought')}</label>
+                    <label>
+                      {t('Special Promo Price ($ USD)')} ·{' '}
+                      <span className="mono" style={{ color: 'var(--text-muted)', fontWeight: 500 }}>
+                        Base {formatUsd(activeTier.priceUsd)}
+                      </span>
+                    </label>
                     <input
                       type="number"
-                      min="1"
-                      max="50"
+                      min="0"
+                      step="0.01"
                       className="input mono"
-                      style={{ maxWidth: 200 }}
-                      value={discBuySess}
-                      onChange={(e) => setDiscBuySess(e.target.value)}
+                      style={{ maxWidth: 180, fontWeight: 700, fontSize: 15 }}
+                      value={activeTierDiscount.value || ''}
+                      onChange={(e) => updateActiveTierDiscount({ value: Math.max(0, Number(e.target.value) || 0) })}
                     />
                   </div>
+                )}
 
-                  {/* Multi-Reward Picker (Services + Inventory) */}
-                  <div
-                    style={{
-                      padding: 12,
-                      borderRadius: 10,
-                      border: '1px solid var(--border-color)',
-                      background: 'var(--bg-surface-subtle)',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: 10,
-                    }}
-                  >
-                    <strong style={{ fontSize: 12.5 }}>{t('Free Services or Inventory Products')}</strong>
-                    <div style={{ display: 'grid', gridTemplateColumns: '130px 1fr 80px auto', gap: 8, alignItems: 'center' }}>
+                {activeTierDiscount.scheme === 'bonus_sessions' && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    <strong style={{ fontSize: 12.5 }}>
+                      When patient buys {activeTier.sessions} {activeTier.sessions === 1 ? 'Session' : 'Sessions'} → Free Items:
+                    </strong>
+                    <div style={{ display: 'grid', gridTemplateColumns: '120px 1fr 75px auto', gap: 8, alignItems: 'center' }}>
                       <select
                         className="select"
                         value={rewardKind}
@@ -1884,16 +1911,19 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
                               ? catalog.find((c) => c.id === rewardItemId)?.name
                               : inventory.find((i) => i.id === rewardItemId)?.name;
                           if (!itemName) return;
-                          setDiscBonusRewards((prev) => [
-                            ...prev,
-                            {
-                              id: `rew-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-                              kind: rewardKind,
-                              itemId: rewardItemId,
-                              itemName,
-                              qty: Math.max(1, Number(rewardQty) || 1),
-                            },
-                          ]);
+                          updateActiveTierDiscount({
+                            buySessions: activeTier.sessions,
+                            bonusRewards: [
+                              ...curRewards,
+                              {
+                                id: `rew-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                                kind: rewardKind,
+                                itemId: rewardItemId,
+                                itemName,
+                                qty: Math.max(1, Number(rewardQty) || 1),
+                              },
+                            ],
+                          });
                           setRewardItemId('');
                           setRewardQty('1');
                         }}
@@ -1903,9 +1933,9 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
                       </button>
                     </div>
 
-                    {discBonusRewards.length > 0 && (
+                    {curRewards.length > 0 && (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                        {discBonusRewards.map((r) => (
+                        {curRewards.map((r) => (
                           <div
                             key={r.id}
                             style={{
@@ -1932,7 +1962,9 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
                               type="button"
                               className="btn btn-sm btn-danger-outline"
                               onClick={() =>
-                                setDiscBonusRewards((prev) => prev.filter((x) => x.id !== r.id))
+                                updateActiveTierDiscount({
+                                  bonusRewards: curRewards.filter((rw) => rw.id !== r.id),
+                                })
                               }
                             >
                               <Trash2 size={12} />
@@ -1942,232 +1974,70 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
                       </div>
                     )}
                   </div>
-                </div>
-              )}
+                )}
 
-              {/* 3. Promo Title */}
-              <div className="form-group">
-                <label>{t('Promo / Campaign Label (Optional)')}</label>
-                <input
-                  className="input"
-                  placeholder="e.g. Holiday Promo, VIP Member, Flash Sale"
-                  value={discTitle}
-                  onChange={(e) => setDiscTitle(e.target.value)}
-                />
-              </div>
-
-              {/* 4. Applicable Session Tiers (only when service has multiple tiers) */}
-              {discTarget.sessionTiers && discTarget.sessionTiers.length > 1 && (
+                {/* Promo / Campaign Label */}
                 <div className="form-group">
-                  <label>{t('Applies To Sessions')}</label>
-                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                    <button
-                      type="button"
-                      className={`btn btn-sm ${discSessionsScope.length === 0 ? 'btn-blue' : ''}`}
-                      onClick={() => setDiscSessionsScope([])}
-                    >
-                      {t('All Session Tiers')}
-                    </button>
-                    {discTarget.sessionTiers.map((tier) => {
-                      const selected = discSessionsScope.includes(tier.sessions);
-                      return (
-                        <button
-                          key={tier.sessions}
-                          type="button"
-                          className={`btn btn-sm mono ${selected ? 'btn-blue' : ''}`}
-                          onClick={() =>
-                            setDiscSessionsScope((prev) =>
-                              prev.includes(tier.sessions)
-                                ? prev.filter((n) => n !== tier.sessions)
-                                : [...prev, tier.sessions]
-                            )
-                          }
-                        >
-                          {tier.sessions} {tier.sessions === 1 ? 'Session' : 'Sessions'}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {/* 5. Schedule / Validity */}
-              <div
-                style={{
-                  padding: 12,
-                  borderRadius: 10,
-                  border: '1px solid var(--border-color)',
-                  background: 'var(--bg-surface-subtle)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 10,
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-                  <strong style={{ fontSize: 13 }}>{t('Promotion Period')}</strong>
-                  <div className="segmented">
-                    <button
-                      type="button"
-                      className={`segmented-btn ${!discHasDates ? 'active' : ''}`}
-                      onClick={() => setDiscHasDates(false)}
-                    >
-                      {t('Always Active')}
-                    </button>
-                    <button
-                      type="button"
-                      className={`segmented-btn ${discHasDates ? 'active' : ''}`}
-                      onClick={() => {
-                        setDiscHasDates(true);
-                        if (!discStart) setDiscStart(getTodayIso());
-                        if (!discEnd) setDiscEnd(addDays(getTodayIso(), 30));
-                      }}
-                    >
-                      {t('Date Range')}
-                    </button>
-                  </div>
+                  <label>{t('Promo / Campaign Label (Optional)')}</label>
+                  <input
+                    className="input"
+                    placeholder="e.g. NCTF 1s Promo, VIP Offer"
+                    value={activeTierDiscount.title ?? ''}
+                    onChange={(e) => updateActiveTierDiscount({ title: e.target.value })}
+                  />
                 </div>
 
-                {discHasDates && (
-                  <>
-                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                      {[
-                        { label: t('Today Only'), days: 0 },
-                        { label: t('7 Days'), days: 7 },
-                        { label: t('14 Days'), days: 14 },
-                        { label: t('30 Days'), days: 30 },
-                      ].map((preset) => (
-                        <button
-                          key={preset.label}
-                          type="button"
-                          className="btn btn-sm"
-                          onClick={() => {
-                            const today = getTodayIso();
-                            setDiscStart(today);
-                            setDiscEnd(addDays(today, preset.days));
-                          }}
-                        >
-                          {preset.label}
-                        </button>
-                      ))}
+                {/* Promotion Period */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                    <strong style={{ fontSize: 13 }}>{t('Promotion Period')}</strong>
+                    <div className="segmented">
+                      <button
+                        type="button"
+                        className={`segmented-btn ${!activeTierDiscount.hasDateRange ? 'active' : ''}`}
+                        onClick={() => updateActiveTierDiscount({ hasDateRange: false })}
+                      >
+                        {t('Always Active')}
+                      </button>
+                      <button
+                        type="button"
+                        className={`segmented-btn ${activeTierDiscount.hasDateRange ? 'active' : ''}`}
+                        onClick={() =>
+                          updateActiveTierDiscount({
+                            hasDateRange: true,
+                            startDate: activeTierDiscount.startDate || getTodayIso(),
+                            endDate: activeTierDiscount.endDate || addDays(getTodayIso(), 30),
+                          })
+                        }
+                      >
+                        {t('Date Range')}
+                      </button>
                     </div>
+                  </div>
+                  {activeTierDiscount.hasDateRange && (
                     <div className="form-grid-2">
                       <div className="form-group">
                         <label>{t('Start Date')}</label>
-                        <DatePicker value={discStart} onChange={setDiscStart} placeholder="dd/mm/yyyy" />
+                        <DatePicker
+                          value={activeTierDiscount.startDate ?? getTodayIso()}
+                          onChange={(val) => updateActiveTierDiscount({ startDate: val })}
+                          placeholder="dd/mm/yyyy"
+                        />
                       </div>
                       <div className="form-group">
                         <label>{t('End Date')}</label>
-                        <DatePicker value={discEnd} onChange={setDiscEnd} placeholder="dd/mm/yyyy" />
+                        <DatePicker
+                          value={activeTierDiscount.endDate ?? addDays(getTodayIso(), 30)}
+                          onChange={(val) => updateActiveTierDiscount({ endDate: val })}
+                          placeholder="dd/mm/yyyy"
+                        />
                       </div>
                     </div>
-                  </>
-                )}
-              </div>
-
-              {/* 6. Live Price Preview */}
-              <div
-                style={{
-                  padding: 12,
-                  borderRadius: 10,
-                  border: '1px solid rgba(16, 185, 129, 0.35)',
-                  background: 'rgba(16, 185, 129, 0.07)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 6,
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <strong style={{ fontSize: 12.5, color: '#047857' }}>
-                    {t('Live Price Preview')}
-                  </strong>
-                  {(() => {
-                    const st = getDiscountStatus(draftDiscountObject);
-                    return (
-                      <span
-                        className={`badge ${
-                          st === 'active'
-                            ? 'badge-success'
-                            : st === 'scheduled'
-                            ? 'badge-warning'
-                            : 'badge-neutral'
-                        }`}
-                      >
-                        {st === 'active'
-                          ? t('ACTIVE')
-                          : st === 'scheduled'
-                          ? t('SCHEDULED')
-                          : st === 'expired'
-                          ? t('EXPIRED')
-                          : t('INACTIVE')}
-                      </span>
-                    );
-                  })()}
+                  )}
                 </div>
-
-                {(discTarget.sessionTiers && discTarget.sessionTiers.length > 0
-                  ? discTarget.sessionTiers
-                  : [{ sessions: 1, priceUsd: discTarget.priceUsd }]
-                ).map((tier) => {
-                  const preview = computeDiscountForPrice(
-                    draftDiscountObject,
-                    tier.priceUsd,
-                    tier.sessions,
-                    discHasDates && discStart ? discStart : getTodayIso()
-                  );
-                  return (
-                    <div
-                      key={tier.sessions}
-                      className="mono"
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        fontSize: 13,
-                      }}
-                    >
-                      <span>
-                        {tier.sessions} {tier.sessions === 1 ? 'Session' : 'Sessions'}
-                      </span>
-                      {preview.isActive && preview.savedUsd > 0 ? (
-                        <span>
-                          <span style={{ textDecoration: 'line-through', color: 'var(--text-muted)', marginRight: 8 }}>
-                            {formatUsd(tier.priceUsd)}
-                          </span>
-                          <strong style={{ color: '#047857' }}>
-                            {formatUsd(preview.finalPriceUsd)}
-                          </strong>
-                          <span style={{ fontSize: 11.5, color: '#059669', marginLeft: 6 }}>
-                            (Save {formatUsd(preview.savedUsd)})
-                          </span>
-                        </span>
-                      ) : preview.isActive && preview.bonusSessions > 0 ? (
-                        <span>
-                          <strong>{formatUsd(tier.priceUsd)}</strong>
-                          <span style={{ color: '#047857', fontWeight: 700, marginLeft: 8 }}>
-                            → {tier.sessions + preview.bonusSessions} Sessions (+{preview.bonusSessions} Free)
-                          </span>
-                        </span>
-                      ) : preview.isActive &&
-                        draftDiscountObject.bonusRewards &&
-                        draftDiscountObject.bonusRewards.length > 0 ? (
-                        <span style={{ textAlign: 'right' }}>
-                          <strong>{formatUsd(tier.priceUsd)}</strong>
-                          <span style={{ color: '#047857', fontWeight: 700, marginLeft: 8, fontSize: 11.5 }}>
-                            → Free:{' '}
-                            {draftDiscountObject.bonusRewards
-                              .map((r) => `${r.itemName} (${r.qty}${r.kind === 'service' ? 's' : 'x'})`)
-                              .join(', ')}
-                          </span>
-                        </span>
-                      ) : (
-                        <span style={{ color: 'var(--text-muted)' }}>{formatUsd(tier.priceUsd)}</span>
-                      )}
-                    </div>
-                  );
-                })}
               </div>
 
-              {/* 7. Optional Category Bulk Apply */}
+              {/* 3. Optional Category Bulk Apply */}
               <label
                 className="checkbox-row"
                 style={{
@@ -2190,7 +2060,8 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
                 </span>
               </label>
             </form>
-          )}
+            );
+          })()}
         </Modal>
       </div>
     );
