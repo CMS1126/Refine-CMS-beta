@@ -1,8 +1,10 @@
+import { useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from './components/layout/AppShell';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { LanguageProvider } from './context/LanguageContext';
 import { ThemeProvider } from './context/ThemeContext';
+import { ActivationPage } from './pages/ActivationPage';
 import { AppointmentsPage } from './pages/AppointmentsPage';
 import { CheckoutPage } from './pages/CheckoutPage';
 import { InventoryManagementPage } from './pages/InventoryManagementPage';
@@ -13,9 +15,41 @@ import { PatientsPage } from './pages/PatientsPage';
 import { ReportsPage } from './pages/ReportsPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { StaffPage } from './pages/StaffPage';
+import { checkActivation } from './services/licenseService';
 
 function AppRoutes() {
   const { user } = useAuth();
+  const [activationChecked, setActivationChecked] = useState(false);
+  const [activated, setActivated] = useState(false);
+  const [activationReason, setActivationReason] = useState<string | undefined>(undefined);
+
+  useEffect(() => {
+    void checkActivation().then((res) => {
+      setActivated(res.activated);
+      setActivationReason(res.reason);
+      setActivationChecked(true);
+    });
+  }, []);
+
+  if (!activationChecked) {
+    return (
+      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)' }}>
+        Verifying license...
+      </div>
+    );
+  }
+
+  if (!activated) {
+    return (
+      <ActivationPage
+        initialReason={activationReason}
+        onActivated={() => {
+          setActivated(true);
+          setActivationReason(undefined);
+        }}
+      />
+    );
+  }
 
   if (!user) {
     return <LoginPage />;

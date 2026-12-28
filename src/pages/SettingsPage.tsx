@@ -1,6 +1,7 @@
 import {
   Download,
   Eye,
+  KeyRound,
   Paintbrush,
   Save,
   Upload,
@@ -11,6 +12,12 @@ import { InvoiceDocument } from '../components/invoice/InvoiceDocument';
 import { Modal } from '../components/ui/Modal';
 import { useLanguage } from '../context/LanguageContext';
 import { services } from '../services';
+import {
+  createLicense,
+  listLicenses,
+  toggleLicenseStatus,
+  type LicenseRecord,
+} from '../services/licenseService';
 import type { ClinicSettings, Gender } from '../types/clinic';
 import { parseSpreadsheetFile, pickField } from '../utils/excelImport';
 
@@ -35,6 +42,10 @@ export function SettingsPage() {
   const [settings, setSettings] = useState<ClinicSettings | null>(null);
   const [designerOpen, setDesignerOpen] = useState(false);
   const designerExportRef = useRef<HTMLDivElement | null>(null);
+  const [licenses, setLicenses] = useState<LicenseRecord[]>([]);
+  const [licClinic, setLicClinic] = useState('');
+  const [licDays, setLicDays] = useState('365');
+  const [licMaxDevices, setLicMaxDevices] = useState('2');
   const [toast, setToast] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
@@ -46,6 +57,7 @@ export function SettingsPage() {
     services.settings.get().then((cfg) => {
       setSettings(cfg);
     });
+    void listLicenses().then(setLicenses).catch(() => {});
   }, []);
 
   if (!settings) {
@@ -905,6 +917,133 @@ export function SettingsPage() {
         </button>
       </div>
       </form>
+
+      {/* License & Activation Keys */}
+      <div className="card">
+        <div className="card-header">
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <KeyRound size={16} />
+              <h3 className="card-title">{t('License & Activation Keys')}</h3>
+            </div>
+            <p className="card-subtitle">
+              {t('Create activation keys with a custom duration (e.g. 30, 90, 365 days, or 0 for lifetime).')}
+            </p>
+          </div>
+        </div>
+        <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 140px 130px auto', gap: 10, alignItems: 'end' }}>
+            <div className="form-group">
+              <label>{t('Clinic / Customer Name')}</label>
+              <input
+                className="input"
+                placeholder="e.g. Refine Phnom Penh"
+                value={licClinic}
+                onChange={(e) => setLicClinic(e.target.value)}
+              />
+            </div>
+            <div className="form-group">
+              <label>{t('Duration (Days)')}</label>
+              <input
+                type="number"
+                min={0}
+                className="input mono"
+                placeholder="365 (0 = Lifetime)"
+                value={licDays}
+                onChange={(e) => setLicDays(e.target.value)}
+              />
+            </div>
+            <div className="form-group">
+              <label>{t('Max Devices')}</label>
+              <input
+                type="number"
+                min={1}
+                className="input mono"
+                value={licMaxDevices}
+                onChange={(e) => setLicMaxDevices(e.target.value)}
+              />
+            </div>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={async () => {
+                const daysNum = Number(licDays);
+                const created = await createLicense({
+                  clinicName: licClinic || 'Clinic',
+                  durationDays: daysNum > 0 ? daysNum : null,
+                  maxDevices: Math.max(1, Number(licMaxDevices) || 1),
+                });
+                if (created) {
+                  setLicenses((prev) => [created, ...prev]);
+                  setLicClinic('');
+                  showToast(`Created key: ${created.code}`);
+                }
+              }}
+            >
+              {t('Generate Key')}
+            </button>
+          </div>
+
+          {licenses.length > 0 && (
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Code</th>
+                    <th>Clinic</th>
+                    <th>Duration</th>
+                    <th>Expires</th>
+                    <th>Devices</th>
+                    <th>Status</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {licenses.map((lic) => (
+                    <tr key={lic.code}>
+                      <td className="mono" style={{ fontWeight: 700 }}>{lic.code}</td>
+                      <td>{lic.clinic_name || '-'}</td>
+                      <td className="mono">
+                        {lic.duration_days ? `${lic.duration_days} days` : 'Lifetime'}
+                      </td>
+                      <td className="mono">
+                        {lic.expires_at
+                          ? new Date(lic.expires_at).toLocaleDateString()
+                          : lic.duration_days
+                          ? 'Starts on activation'
+                          : 'Never'}
+                      </td>
+                      <td className="mono">
+                        {(lic.activated_devices?.length ?? 0)} / {lic.max_devices}
+                      </td>
+                      <td>
+                        <span className={`badge ${lic.status === 'active' ? 'badge-success' : 'badge-warning'}`}>
+                          {lic.status}
+                        </span>
+                      </td>
+                      <td style={{ textAlign: 'right' }}>
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={async () => {
+                            const next = lic.status === 'active' ? 'revoked' : 'active';
+                            await toggleLicenseStatus(lic.code, next);
+                            setLicenses((prev) =>
+                              prev.map((x) => (x.code === lic.code ? { ...x, status: next } : x))
+                            );
+                          }}
+                        >
+                          {lic.status === 'active' ? 'Revoke' : 'Reactivate'}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
