@@ -90,11 +90,12 @@ export interface IPatientService {
     authorName: string,
     title?: string,
     date?: string,
-    medicalHistory?: MedicalHistoryRecord
+    medicalHistory?: MedicalHistoryRecord,
+    photos?: string[]
   ): Promise<PatientNote>;
   updateNote(
     noteId: string,
-    patch: { title?: string; content: string; date?: string; medicalHistory?: MedicalHistoryRecord }
+    patch: { title?: string; content: string; date?: string; medicalHistory?: MedicalHistoryRecord; photos?: string[] }
   ): Promise<PatientNote>;
   toggleNoteDone(noteId: string): Promise<void>;
   deleteNote(noteId: string): Promise<void>;

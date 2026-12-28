@@ -86,6 +86,7 @@ export function PatientsPage() {
   const [regConsent] = useState(true);
   const [regNotes, setRegNotes] = useState('');
   const [regPhotoName, setRegPhotoName] = useState('');
+  const [regPhotoDataUrl, setRegPhotoDataUrl] = useState('');
   const [regDate, setRegDate] = useState(getTodayIso());
 
   // Notes Modal (Notebook)
@@ -218,6 +219,7 @@ export function PatientsPage() {
       consentSigned: regConsent,
       consentDate: regConsent ? regDate : undefined,
       notes: regNotes.trim() || undefined,
+      photoDataUrl: regPhotoDataUrl || undefined,
     });
     setRegOpen(false);
     setRegName('');
@@ -227,6 +229,8 @@ export function PatientsPage() {
     setRegAddress('');
     setRegAllergies('');
     setRegNotes('');
+    setRegPhotoName('');
+    setRegPhotoDataUrl('');
     await loadData();
     showToast('Patient registered successfully');
   };
@@ -455,8 +459,16 @@ export function PatientsPage() {
                     <tr key={patient.id}>
                       <td>
                         <div className="patient-cell">
-                          <div className="avatar-squircle">
-                            <User size={18} />
+                          <div className="avatar-squircle" style={{ overflow: 'hidden' }}>
+                            {patient.photoDataUrl ? (
+                              <img
+                                src={patient.photoDataUrl}
+                                alt={patient.name}
+                                style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                              />
+                            ) : (
+                              <User size={18} />
+                            )}
                           </div>
                           <div>
                             <div className="patient-name-row">
@@ -755,19 +767,61 @@ export function PatientsPage() {
 
           <div className="form-group" style={{ gridColumn: '1 / -1' }}>
             <label>Profile Photo</label>
-            <label
-              className="btn"
-              style={{ width: 'fit-content', cursor: 'pointer' }}
-            >
-              <ImagePlus size={14} />
-              {regPhotoName || 'Upload Profile Photo'}
-              <input
-                type="file"
-                accept="image/*"
-                style={{ display: 'none' }}
-                onChange={(e) => setRegPhotoName(e.target.files?.[0]?.name ?? '')}
-              />
-            </label>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              {regPhotoDataUrl && (
+                <img
+                  src={regPhotoDataUrl}
+                  alt="Profile preview"
+                  style={{ width: 44, height: 44, borderRadius: 10, objectFit: 'cover', border: '1px solid var(--border-color)' }}
+                />
+              )}
+              <label
+                style={{
+                  flex: 1,
+                  border: '2px dashed var(--border-color)',
+                  borderRadius: 12,
+                  padding: '10px 12px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  cursor: 'pointer',
+                  fontSize: 12.5,
+                  color: 'var(--text-muted)',
+                }}
+              >
+                <ImagePlus size={14} />
+                {regPhotoName || 'Upload Profile Photo'}
+                <input
+                  type="file"
+                  accept="image/*"
+                  style={{ display: 'none' }}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    setRegPhotoName(file.name);
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                      if (typeof reader.result === 'string') {
+                        setRegPhotoDataUrl(reader.result);
+                      }
+                    };
+                    reader.readAsDataURL(file);
+                  }}
+                />
+              </label>
+              {regPhotoDataUrl && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => {
+                    setRegPhotoName('');
+                    setRegPhotoDataUrl('');
+                  }}
+                >
+                  Remove
+                </button>
+              )}
+            </div>
           </div>
         </form>
       </Modal>

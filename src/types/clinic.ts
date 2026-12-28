@@ -36,6 +36,7 @@ export interface PatientNote {
   content: string;
   authorName: string;
   done: boolean;
+  photos?: string[];
   medicalHistory?: MedicalHistoryRecord;
 }
 
@@ -93,6 +94,7 @@ export interface Patient {
   name: string;
   phone: string;
   email?: string;
+  photoDataUrl?: string;
   telegramChatId?: string;
   gender?: Gender;
   dateOfBirth?: string; // YYYY-MM-DD (displayed dd/mm/yyyy)

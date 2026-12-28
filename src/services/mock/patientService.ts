@@ -211,7 +211,8 @@ export const mockPatientService: IPatientService = {
     authorName: string,
     title?: string,
     date?: string,
-    medicalHistory?: MedicalHistoryRecord
+    medicalHistory?: MedicalHistoryRecord,
+    photos?: string[]
   ): Promise<PatientNote> {
     const note: PatientNote = {
       id: nextId('pn'),
@@ -222,6 +223,7 @@ export const mockPatientService: IPatientService = {
       authorName,
       done: false,
       medicalHistory,
+      photos: photos && photos.length > 0 ? photos : undefined,
     };
     mockPatientNotes.unshift(note);
     saveMockList(STORAGE_KEYS.notes, mockPatientNotes);
@@ -230,7 +232,7 @@ export const mockPatientService: IPatientService = {
 
   async updateNote(
     noteId: string,
-    patch: { title?: string; content: string; date?: string; medicalHistory?: MedicalHistoryRecord }
+    patch: { title?: string; content: string; date?: string; medicalHistory?: MedicalHistoryRecord; photos?: string[] }
   ): Promise<PatientNote> {
     const target = mockPatientNotes.find((n) => n.id === noteId);
     if (!target) throw new Error(`Note ${noteId} not found`);
@@ -238,6 +240,7 @@ export const mockPatientService: IPatientService = {
     if (patch.title !== undefined) target.title = patch.title;
     if (patch.date) target.date = patch.date;
     if (patch.medicalHistory !== undefined) target.medicalHistory = patch.medicalHistory;
+    if (patch.photos !== undefined) target.photos = patch.photos.length > 0 ? patch.photos : undefined;
     saveMockList(STORAGE_KEYS.notes, mockPatientNotes);
     return { ...target };
   },

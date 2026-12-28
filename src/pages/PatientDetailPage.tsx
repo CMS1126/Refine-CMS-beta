@@ -116,6 +116,8 @@ export function PatientDetailPage() {
   const [editGender, setEditGender] = useState<Gender>('Female');
   const [editAddress, setEditAddress] = useState('');
   const [editSpecialist, setEditSpecialist] = useState('');
+  const [editPhotoDataUrl, setEditPhotoDataUrl] = useState('');
+  const [previewNotePhoto, setPreviewNotePhoto] = useState<string | null>(null);
 
   // Add Treatment Modal
   const [treatOpen, setTreatOpen] = useState(false);
@@ -247,6 +249,7 @@ export function PatientDetailPage() {
     setEditGender(patient.gender ?? 'Female');
     setEditAddress(patient.address ?? '');
     setEditSpecialist(patient.assignedSpecialistId ?? '');
+    setEditPhotoDataUrl(patient.photoDataUrl ?? '');
     setEditOpen(true);
   };
 
@@ -259,6 +262,7 @@ export function PatientDetailPage() {
       gender: editGender,
       address: editAddress.trim() || undefined,
       assignedSpecialistId: editSpecialist || undefined,
+      photoDataUrl: editPhotoDataUrl || undefined,
     });
     setEditOpen(false);
     await loadBundle();
@@ -412,6 +416,19 @@ export function PatientDetailPage() {
             <ArrowLeft size={14} />
             Back to Patients
           </button>
+          {patient.photoDataUrl && (
+            <img
+              src={patient.photoDataUrl}
+              alt={patient.name}
+              style={{
+                width: 38,
+                height: 38,
+                borderRadius: 10,
+                objectFit: 'cover',
+                border: '1px solid var(--border-color)',
+              }}
+            />
+          )}
           <h2 className="detail-name">{patient.name}</h2>
           <span className="badge badge-neutral mono">ID: {patient.code}</span>
           {patient.isPackageMember && (
@@ -608,6 +625,26 @@ export function PatientDetailPage() {
                           >
                             {n.content}
                           </span>
+                          {n.photos && n.photos.length > 0 && (
+                            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+                              {n.photos.map((src, idx) => (
+                                <img
+                                  key={idx}
+                                  src={src}
+                                  alt={`Note photo ${idx + 1}`}
+                                  onClick={() => setPreviewNotePhoto(src)}
+                                  style={{
+                                    width: 72,
+                                    height: 72,
+                                    objectFit: 'cover',
+                                    borderRadius: 8,
+                                    border: '1px solid var(--border-color)',
+                                    cursor: 'pointer',
+                                  }}
+                                />
+                              ))}
+                            </div>
+                          )}
                         </div>
                         <div style={{ display: 'flex', gap: 6 }}>
                           <button
@@ -1457,8 +1494,59 @@ export function PatientDetailPage() {
             <label>Address</label>
             <input className="input" value={editAddress} onChange={(e) => setEditAddress(e.target.value)} />
           </div>
+          <div className="form-group" style={{ gridColumn: '1 / -1' }}>
+            <label>Profile Photo</label>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              {editPhotoDataUrl && (
+                <img
+                  src={editPhotoDataUrl}
+                  alt="Profile preview"
+                  style={{ width: 44, height: 44, borderRadius: 10, objectFit: 'cover', border: '1px solid var(--border-color)' }}
+                />
+              )}
+              <label className="btn btn-sm" style={{ cursor: 'pointer' }}>
+                <Upload size={14} />
+                {editPhotoDataUrl ? 'Change Photo' : 'Upload Photo'}
+                <input
+                  type="file"
+                  accept="image/*"
+                  style={{ display: 'none' }}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                      if (typeof reader.result === 'string') {
+                        setEditPhotoDataUrl(reader.result);
+                      }
+                    };
+                    reader.readAsDataURL(file);
+                  }}
+                />
+              </label>
+              {editPhotoDataUrl && (
+                <button type="button" className="btn btn-sm" onClick={() => setEditPhotoDataUrl('')}>
+                  Remove
+                </button>
+              )}
+            </div>
+          </div>
         </form>
       </Modal>
+      {previewNotePhoto && (
+        <Modal
+          open={Boolean(previewNotePhoto)}
+          onClose={() => setPreviewNotePhoto(null)}
+          title="Photo Preview"
+          size="lg"
+        >
+          <img
+            src={previewNotePhoto}
+            alt="Full preview"
+            style={{ width: '100%', maxHeight: '75vh', objectFit: 'contain', borderRadius: 8, display: 'block' }}
+          />
+        </Modal>
+      )}
 
       {/* Add Treatment Modal */}
       <Modal

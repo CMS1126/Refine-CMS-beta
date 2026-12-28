@@ -3,15 +3,10 @@ import {
   Banknote,
   CheckCircle2,
   CreditCard,
-  Heart,
   Plus,
   Printer,
   Receipt,
   Search,
-  Shield,
-  Sparkles,
-  Star,
-  Stethoscope,
   Trash2,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -98,10 +93,12 @@ export function CheckoutPage() {
   useEffect(() => {
     if (receiptTx) {
       void services.settings.get().then(setClinicSettings);
-      void services.patients.getDetailBundle(receiptTx.patientId).then((bundle) => {
-        setReceiptPatientPhone(bundle?.patient.phone);
-        setReceiptPatientCode(bundle?.patient.code);
-      });
+      if (receiptTx.patientId) {
+        void services.patients.getDetailBundle(receiptTx.patientId).then((bundle) => {
+          setReceiptPatientPhone(bundle?.patient.phone);
+          setReceiptPatientCode(bundle?.patient.code);
+        });
+      }
     } else {
       setReceiptPatientPhone(undefined);
       setReceiptPatientCode(undefined);

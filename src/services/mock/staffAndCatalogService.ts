@@ -1,7 +1,7 @@
 import type { ClinicSettings, ServiceItem, StaffMember, StaffRole } from '../../types/clinic';
 import type { ICatalogService, IStaffService } from '../types';
 import { mockCatalog, mockSettings, mockStaff } from './seed';
-import { saveMockList, STORAGE_KEYS, uid } from './storage';
+import { saveMockList, saveMockValue, STORAGE_KEYS, uid } from './storage';
 
 export const mockStaffService: IStaffService & {
   create(input: {
@@ -114,7 +114,7 @@ export const mockSettingsService = {
       uiVisibility: { ...next.uiVisibility },
     });
     try {
-      localStorage.setItem('refine_clinic_settings_v1', JSON.stringify(mockSettings));
+      saveMockValue('refine_clinic_settings_v1', mockSettings);
       window.dispatchEvent(new Event('clinic-settings-updated'));
     } catch {
       // Ignore storage errors

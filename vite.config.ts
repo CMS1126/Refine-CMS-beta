@@ -34,7 +34,7 @@ function clinicDataSyncPlugin(): Plugin {
         }
         if (req.method === 'POST') {
           let body = '';
-          req.on('data', (chunk) => {
+          req.on('data', (chunk: Buffer | string) => {
             body += chunk;
           });
           req.on('end', () => {

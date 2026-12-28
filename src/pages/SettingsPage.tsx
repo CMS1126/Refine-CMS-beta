@@ -1,27 +1,18 @@
 import {
   Download,
   Eye,
-  Heart,
   Paintbrush,
-  Plus,
   Save,
-  Shield,
-  Sparkles,
-  Star,
-  Stethoscope,
-  Trash2,
   Upload,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import { InvoiceDocument } from '../components/invoice/InvoiceDocument';
 import { Modal } from '../components/ui/Modal';
 import { useLanguage } from '../context/LanguageContext';
 import { services } from '../services';
 import type { ClinicSettings, Gender } from '../types/clinic';
 import { parseSpreadsheetFile, pickField } from '../utils/excelImport';
-import { StaffPage } from './StaffPage';
 
 const VISIBILITY_ITEMS: Array<{
   key: keyof ClinicSettings['uiVisibility'];
@@ -39,11 +30,8 @@ const VISIBILITY_ITEMS: Array<{
   { key: 'notes', label: 'Notes' },
 ];
 
-export function SettingsPage({ initialTab }: { initialTab?: 'general' | 'staff' } = {}) {
+export function SettingsPage() {
   const { t } = useLanguage();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const activeTab: 'general' | 'staff' =
-    searchParams.get('tab') === 'staff' || initialTab === 'staff' ? 'staff' : 'general';
   const [settings, setSettings] = useState<ClinicSettings | null>(null);
   const [designerOpen, setDesignerOpen] = useState(false);
   const designerExportRef = useRef<HTMLDivElement | null>(null);
@@ -98,10 +86,6 @@ export function SettingsPage({ initialTab }: { initialTab?: 'general' | 'staff' 
     a.click();
     URL.revokeObjectURL(url);
     showToast('Patients exported successfully');
-  };
-
-  const setTab = (next: 'general' | 'staff') => {
-    setSearchParams(next === 'staff' ? { tab: 'staff' } : {}, { replace: true });
   };
 
   return (
@@ -842,18 +826,21 @@ export function SettingsPage({ initialTab }: { initialTab?: 'general' | 'staff' 
                 receiptNumber: 'INV-0001',
                 patientId: 'P0001',
                 patientName: 'Sample Patient',
+                currency: 'USD',
                 items: [
                   {
                     serviceId: 'srv-1',
                     name: 'CO2 Laser (Half Face)',
+                    category: 'laser',
                     quantity: 1,
                     unitPriceUsd: 359,
                   },
                 ],
+                subtotalUsd: 359,
+                discountUsd: 0,
                 totalUsd: 359,
                 paidUsd: 359,
                 balanceDueUsd: 0,
-                paymentMethod: 'aba',
                 payments: [],
                 createdAt: new Date().toISOString(),
               }}

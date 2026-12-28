@@ -1,4 +1,3 @@
-// @ts-expect-error html2pdf.js has no bundled TypeScript declarations
 import html2pdf from 'html2pdf.js';
 
 export async function downloadInvoicePdf(
@@ -18,7 +17,7 @@ export async function downloadInvoicePdf(
         backgroundColor: '#ffffff',
         logging: false,
       },
-      jsPDF: { unit: 'mm', format: 'a5', orientation: 'portrait', compress: true },
+      jsPDF: { unit: 'mm', format: 'a5', orientation: 'portrait' },
     })
     .from(element)
     .save();

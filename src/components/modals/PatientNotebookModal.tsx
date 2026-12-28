@@ -34,7 +34,8 @@ export function PatientNotebookModal({
   const [noteDate, setNoteDate] = useState(getTodayIso());
   const [noteTitle, setNoteTitle] = useState('');
   const [noteText, setNoteText] = useState('');
-  const [attachName, setAttachName] = useState('');
+  const [attachPhotos, setAttachPhotos] = useState<string[]>([]);
+  const [previewPhoto, setPreviewPhoto] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open || !patient) return;
@@ -46,14 +47,14 @@ export function PatientNotebookModal({
       setNoteDate(initialEditingNote.date);
       setNoteTitle(initialEditingNote.title ?? '');
       setNoteText(initialEditingNote.content);
-      setAttachName('');
+      setAttachPhotos(initialEditingNote.photos ?? []);
       setShowAddForm(true);
     } else {
       setEditingNoteId(null);
       setNoteDate(getTodayIso());
       setNoteTitle('');
       setNoteText('');
-      setAttachName('');
+      setAttachPhotos([]);
       setShowAddForm(openWithForm);
     }
   }, [open, patient, initialEditingNote, openWithForm]);
@@ -73,6 +74,7 @@ export function PatientNotebookModal({
         title: noteTitle.trim() || undefined,
         content: noteText.trim(),
         date: noteDate,
+        photos: attachPhotos,
       });
     } else {
       await services.patients.addNote(
@@ -80,13 +82,15 @@ export function PatientNotebookModal({
         noteText.trim(),
         user?.name ?? 'Front Desk',
         noteTitle.trim() || undefined,
-        noteDate
+        noteDate,
+        undefined,
+        attachPhotos
       );
     }
     setEditingNoteId(null);
     setNoteTitle('');
     setNoteText('');
-    setAttachName('');
+    setAttachPhotos([]);
     setShowAddForm(false);
     await reloadNotes();
   };
@@ -113,7 +117,7 @@ export function PatientNotebookModal({
           setNoteTitle('');
           setNoteText('');
           setNoteDate(getTodayIso());
-          setAttachName('');
+          setAttachPhotos([]);
           setShowAddForm((v) => !v);
         }}
       >
@@ -172,14 +176,69 @@ export function PatientNotebookModal({
               }}
             >
               <ImagePlus size={15} />
-              {attachName || t('Click to upload image or file')}
+              {attachPhotos.length > 0
+                ? t(`${attachPhotos.length} photo(s) attached — click to add more`)
+                : t('Click to upload image(s)')}
               <input
                 type="file"
-                accept="image/*,.pdf"
+                accept="image/*"
+                multiple
                 style={{ display: 'none' }}
-                onChange={(e) => setAttachName(e.target.files?.[0]?.name ?? '')}
+                onChange={(e) => {
+                  const files = Array.from(e.target.files ?? []);
+                  for (const file of files) {
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                      if (typeof reader.result === 'string') {
+                        setAttachPhotos((prev) => [...prev, reader.result as string]);
+                      }
+                    };
+                    reader.readAsDataURL(file);
+                  }
+                  e.target.value = '';
+                }}
               />
             </label>
+            {attachPhotos.length > 0 && (
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+                {attachPhotos.map((src, idx) => (
+                  <div key={idx} style={{ position: 'relative', width: 64, height: 64 }}>
+                    <img
+                      src={src}
+                      alt={`Attachment ${idx + 1}`}
+                      style={{
+                        width: 64,
+                        height: 64,
+                        objectFit: 'cover',
+                        borderRadius: 8,
+                        border: '1px solid var(--border-color)',
+                      }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setAttachPhotos((prev) => prev.filter((_, i) => i !== idx))}
+                      style={{
+                        position: 'absolute',
+                        top: -6,
+                        right: -6,
+                        width: 18,
+                        height: 18,
+                        borderRadius: '50%',
+                        border: 'none',
+                        background: '#ef4444',
+                        color: '#fff',
+                        fontSize: 11,
+                        cursor: 'pointer',
+                        lineHeight: '18px',
+                        padding: 0,
+                      }}
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
             <button
@@ -248,6 +307,7 @@ export function PatientNotebookModal({
                     setNoteDate(n.date);
                     setNoteTitle(n.title ?? '');
                     setNoteText(n.content);
+                    setAttachPhotos(n.photos ?? []);
                     setShowAddForm(true);
                   }}
                 >
@@ -275,8 +335,42 @@ export function PatientNotebookModal({
             >
               {n.content}
             </div>
+            {n.photos && n.photos.length > 0 && (
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
+                {n.photos.map((src, idx) => (
+                  <img
+                    key={idx}
+                    src={src}
+                    alt={`Note photo ${idx + 1}`}
+                    onClick={() => setPreviewPhoto(src)}
+                    style={{
+                      width: 72,
+                      height: 72,
+                      objectFit: 'cover',
+                      borderRadius: 8,
+                      border: '1px solid var(--border-color)',
+                      cursor: 'pointer',
+                    }}
+                  />
+                ))}
+              </div>
+            )}
           </div>
         ))
+      )}
+      {previewPhoto && (
+        <Modal
+          open={Boolean(previewPhoto)}
+          onClose={() => setPreviewPhoto(null)}
+          title={t('Photo Preview')}
+          size="lg"
+        >
+          <img
+            src={previewPhoto}
+            alt="Full preview"
+            style={{ width: '100%', maxHeight: '75vh', objectFit: 'contain', borderRadius: 8, display: 'block' }}
+          />
+        </Modal>
       )}
     </Modal>
   );

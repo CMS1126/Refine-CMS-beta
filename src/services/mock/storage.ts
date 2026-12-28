@@ -1,3 +1,6 @@
+/// <reference types="vite/client" />
+import { neon } from '@neondatabase/serverless';
+
 export const STORAGE_KEYS = {
   patients: 'refine_mock_patients_v1',
   transactions: 'refine_mock_transactions_v1',
@@ -15,6 +18,9 @@ export const STORAGE_KEYS = {
   treatments: 'refine_mock_treatments_v1',
 } as const;
 
+const NEON_URL = import.meta.env.VITE_NEON_DATABASE_URL as string | undefined;
+const sql = NEON_URL ? neon(NEON_URL) : null;
+
 export function loadMockList<T>(key: string, fallback: T[]): T[] {
   try {
     const raw = localStorage.getItem(key);
@@ -27,13 +33,33 @@ export function loadMockList<T>(key: string, fallback: T[]): T[] {
 }
 
 export async function initFileSync(): Promise<void> {
+  if (sql) {
+    try {
+      await sql`
+        CREATE TABLE IF NOT EXISTS clinic_kv (
+          key TEXT PRIMARY KEY,
+          value JSONB NOT NULL,
+          updated_at TIMESTAMPTZ DEFAULT NOW()
+        )
+      `;
+      const rows = await sql`SELECT key, value FROM clinic_kv`;
+      for (const row of rows as Array<{ key: string; value: unknown }>) {
+        if (row.key && row.value !== null && row.value !== undefined) {
+          localStorage.setItem(row.key, JSON.stringify(row.value));
+        }
+      }
+      return;
+    } catch {
+      // Fallback to local file sync if Neon is unreachable
+    }
+  }
   try {
     const res = await fetch('/api/clinic-data');
     if (!res.ok) return;
     const data = (await res.json()) as Record<string, unknown>;
     if (!data || typeof data !== 'object') return;
     for (const [key, value] of Object.entries(data)) {
-      if (Array.isArray(value)) {
+      if (value !== null && value !== undefined) {
         localStorage.setItem(key, JSON.stringify(value));
       }
     }
@@ -42,21 +68,35 @@ export async function initFileSync(): Promise<void> {
   }
 }
 
-export function saveMockList<T>(key: string, items: T[]): void {
+export function saveMockValue(key: string, value: unknown): void {
   try {
-    localStorage.setItem(key, JSON.stringify(items));
+    localStorage.setItem(key, JSON.stringify(value));
   } catch {
     // Ignore storage quota errors
+  }
+  if (sql) {
+    void sql`
+      INSERT INTO clinic_kv (key, value, updated_at)
+      VALUES (${key}, ${JSON.stringify(value)}::jsonb, NOW())
+      ON CONFLICT (key) DO UPDATE
+      SET value = EXCLUDED.value, updated_at = NOW()
+    `.catch(() => {
+      // Ignore Neon network errors
+    });
   }
   try {
     void fetch('/api/clinic-data', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ key, items }),
+      body: JSON.stringify({ key, items: value }),
     });
   } catch {
     // Ignore network errors
   }
+}
+
+export function saveMockList<T>(key: string, items: T[]): void {
+  saveMockValue(key, items);
 }
 
 let _uidSeq = 0;

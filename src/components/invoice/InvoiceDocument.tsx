@@ -213,7 +213,7 @@ export function InvoiceDocument({ settings, tx, currency, compact = false, patie
                   <strong style={{ textTransform: 'uppercase' }}>
                     {tx.payments && tx.payments.length > 0
                       ? tx.payments.map((p) => p.method).join(' + ')
-                      : tx.paymentMethod || '-'}
+                      : '-'}
                   </strong>
                 </div>
               )}
@@ -246,16 +246,16 @@ export function InvoiceDocument({ settings, tx, currency, compact = false, patie
             </div>
             <div style={{ fontSize: compact ? 9.5 : 10.5, color: '#475569', marginTop: 1, lineHeight: 1.35 }}>
               {(design?.metaFields?.showPatientId ?? true) && (
-                <span>{design?.metaFields?.patientIdLabel || 'Customer ID'}: {patientCode || tx.patientId}</span>
+                <span>{design?.metaFields?.patientIdLabel || 'Customer ID'}: {patientCode || tx.patientId || '-'}</span>
               )}
               {patientPhone && (
                 <span style={{ marginLeft: 16 }}>
                   ទូរស័ព្ទ / Phone: {patientPhone}
                 </span>
               )}
-              {(design?.metaFields?.showDoctor ?? true) && tx.specialistName && (
+              {(design?.metaFields?.showDoctor ?? true) && tx.receivedBy && (
                 <span style={{ marginLeft: 16 }}>
-                  {design?.metaFields?.doctorLabel || 'គ្រូពេទ្យ / Doctor'}: {tx.specialistName}
+                  {design?.metaFields?.doctorLabel || 'គ្រូពេទ្យ / Doctor'}: {tx.receivedBy}
                 </span>
               )}
             </div>
