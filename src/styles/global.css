@@ -613,8 +613,15 @@ textarea {
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
 }
 
+.print-only-container {
+  display: none;
+}
+
 /* Clean print layout for Financial Statements & Invoices */
 @media print {
+  .print-only-container {
+    display: block !important;
+  }
   .sidebar,
   .topbar,
   .tabs-strip,
@@ -632,5 +639,62 @@ textarea {
   .card {
     box-shadow: none !important;
     break-inside: avoid;
+  }
+
+  @page {
+    size: A5 portrait;
+    margin: 0;
+  }
+
+  html,
+  body {
+    width: 148mm !important;
+    height: 210mm !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    background: #fff !important;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  .invoice-doc,
+  .invoice-doc * {
+    visibility: visible !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .invoice-doc {
+    position: fixed !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 148mm !important;
+    max-width: 148mm !important;
+    height: 210mm !important;
+    min-height: 210mm !important;
+    margin: 0 !important;
+    padding: 6mm 8mm !important;
+    box-sizing: border-box !important;
+    font-size: 11px !important;
+    border: none !important;
+    box-shadow: none !important;
+    display: flex !important;
+    flex-direction: column !important;
+    z-index: 99999 !important;
+  }
+
+  .invoice-doc-body {
+    flex: 1 !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+
+  .invoice-doc .table th,
+  .invoice-doc .table td {
+    padding: 3px 4px !important;
+    font-size: 10.5px !important;
   }
 }

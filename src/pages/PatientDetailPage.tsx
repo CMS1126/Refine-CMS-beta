@@ -17,6 +17,7 @@ import {
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { InvoiceDocument } from '../components/invoice/InvoiceDocument';
 import { ChargeInvoiceModal } from '../components/modals/ChargeInvoiceModal';
 import { MedicalHistoryModal } from '../components/modals/MedicalHistoryModal';
 import { LaboratoryTab } from '../components/patient/LaboratoryTab';
@@ -28,6 +29,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { services } from '../services';
 import type { PatientDetailBundle } from '../services/types';
 import type {
+  ClinicSettings,
   Gender,
   PatientNote,
   PaymentMethod,
@@ -93,6 +95,7 @@ export function PatientDetailPage() {
   const [bundle, setBundle] = useState<PatientDetailBundle | null>(null);
   const [staff, setStaff] = useState<StaffMember[]>([]);
   const [catalog, setCatalog] = useState<ServiceItem[]>([]);
+  const [clinicSettings, setClinicSettings] = useState<ClinicSettings | null>(null);
   const [activeTab, setActiveTab] = useState<DetailTab>(
     TABS.some((t) => t.id === initialTab) ? initialTab : 'notes'
   );
@@ -161,6 +164,21 @@ export function PatientDetailPage() {
 
   // Invoice Print Preview Modal
   const [viewInvoice, setViewInvoice] = useState<PosTransaction | null>(null);
+
+  useEffect(() => {
+    const refreshSettings = () => {
+      void services.settings.get().then(setClinicSettings);
+    };
+    refreshSettings();
+    window.addEventListener('clinic-settings-updated', refreshSettings);
+    return () => window.removeEventListener('clinic-settings-updated', refreshSettings);
+  }, []);
+
+  useEffect(() => {
+    if (viewInvoice) {
+      void services.settings.get().then(setClinicSettings);
+    }
+  }, [viewInvoice]);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -1372,7 +1390,7 @@ export function PatientDetailPage() {
         open={Boolean(viewInvoice)}
         onClose={() => setViewInvoice(null)}
         title={`Invoice ${viewInvoice?.receiptNumber ?? ''}`}
-        size="md"
+        size="lg"
         footer={
           <button type="button" className="btn btn-primary" onClick={() => window.print()}>
             <Printer size={14} />
@@ -1381,56 +1399,13 @@ export function PatientDetailPage() {
         }
       >
         {viewInvoice && (
-          <div className="invoice-doc">
-            <div className="invoice-doc-header">
-              <div>
-                <div style={{ fontFamily: 'var(--font-serif)', fontSize: 18, fontWeight: 700 }}>
-                  Refine Aesthetics
-                </div>
-                <div style={{ fontSize: 11.5, opacity: 0.85 }}>Official Clinic Receipt</div>
-              </div>
-              <div style={{ textAlign: 'right' }}>
-                <div className="mono" style={{ fontWeight: 600 }}>{viewInvoice.receiptNumber}</div>
-                <div className="mono" style={{ fontSize: 11.5, opacity: 0.85 }}>
-                  {formatDateDdMmYyyy(viewInvoice.createdAt.slice(0, 10))}
-                </div>
-              </div>
-            </div>
-            <div className="invoice-doc-body">
-              <div style={{ fontSize: 13 }}>
-                <strong>Bill To:</strong> {viewInvoice.patientName} ({patient.code})
-              </div>
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th>Description</th>
-                    <th>Qty</th>
-                    <th>Unit</th>
-                    <th>Amount</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {viewInvoice.items.map((item, i) => (
-                    <tr key={i}>
-                      <td>{item.name}</td>
-                      <td className="mono">{item.quantity}</td>
-                      <td className="mono">{formatUsd(item.unitPriceUsd)}</td>
-                      <td className="mono">{formatUsd(item.unitPriceUsd * item.quantity)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid #e2e8f0', paddingTop: 10 }}>
-                <div>
-                  <div>Total: <strong className="mono">{formatUsd(viewInvoice.totalUsd)}</strong> ({formatKhr(viewInvoice.totalUsd * DEFAULT_KHR_RATE)})</div>
-                </div>
-                <div style={{ textAlign: 'right' }}>
-                  <div>Paid: <strong className="mono">{formatUsd(viewInvoice.paidUsd)}</strong></div>
-                  <div>Balance Due: <strong className="mono">{formatUsd(viewInvoice.balanceDueUsd)}</strong></div>
-                </div>
-              </div>
-            </div>
-          </div>
+          <InvoiceDocument
+            settings={clinicSettings}
+            tx={viewInvoice}
+            currency="USD"
+            patientPhone={patient.phone}
+            patientCode={patient.code}
+          />
         )}
       </Modal>
 

@@ -3,19 +3,25 @@ import {
   Banknote,
   CheckCircle2,
   CreditCard,
+  Heart,
   Plus,
   Printer,
   Receipt,
   Search,
+  Shield,
+  Sparkles,
+  Star,
+  Stethoscope,
   Trash2,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { InvoiceDocument } from '../components/invoice/InvoiceDocument';
 import { Modal } from '../components/ui/Modal';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { services } from '../services';
-import type { PaymentMethod, PosTransaction } from '../types/clinic';
+import type { ClinicSettings, PaymentMethod, PosTransaction } from '../types/clinic';
 import {
   DEFAULT_KHR_RATE,
   formatCurrency,
@@ -53,6 +59,7 @@ export function CheckoutPage() {
   const [searchParams] = useSearchParams();
   const initialInvoiceId = searchParams.get('invoice') ?? '';
   const [invoices, setInvoices] = useState<PosTransaction[]>([]);
+  const [clinicSettings, setClinicSettings] = useState<ClinicSettings | null>(null);
   const [queueTab, setQueueTab] = useState<'pending' | 'completed'>('pending');
   const [pendingFilter, setPendingFilter] = useState<'all' | 'unpaid' | 'partial'>('all');
   const [search, setSearch] = useState('');
@@ -64,6 +71,9 @@ export function CheckoutPage() {
   const [submitting, setSubmitting] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [receiptTx, setReceiptTx] = useState<PosTransaction | null>(null);
+  const [receiptPatientPhone, setReceiptPatientPhone] = useState<string | undefined>(undefined);
+  const [receiptPatientCode, setReceiptPatientCode] = useState<string | undefined>(undefined);
+  const invoiceExportRef = useRef<HTMLDivElement | null>(null);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -77,7 +87,26 @@ export function CheckoutPage() {
 
   useEffect(() => {
     void loadInvoices();
+    const refreshSettings = () => {
+      void services.settings.get().then(setClinicSettings);
+    };
+    refreshSettings();
+    window.addEventListener('clinic-settings-updated', refreshSettings);
+    return () => window.removeEventListener('clinic-settings-updated', refreshSettings);
   }, [loadInvoices]);
+
+  useEffect(() => {
+    if (receiptTx) {
+      void services.settings.get().then(setClinicSettings);
+      void services.patients.getDetailBundle(receiptTx.patientId).then((bundle) => {
+        setReceiptPatientPhone(bundle?.patient.phone);
+        setReceiptPatientCode(bundle?.patient.code);
+      });
+    } else {
+      setReceiptPatientPhone(undefined);
+      setReceiptPatientCode(undefined);
+    }
+  }, [receiptTx]);
 
   const pendingInvoices = useMemo(
     () => invoices.filter((inv) => inv.balanceDueUsd > 0),
@@ -500,16 +529,15 @@ export function CheckoutPage() {
                       color: selectedInvoice.balanceDueUsd > 0 ? '#1d4ed8' : '#059669',
                     }}
                   >
-                    {formatUsd(
-                      selectedInvoice.balanceDueUsd > 0 ? targetCollectUsd : selectedInvoice.totalUsd
-                    )}
-                  </div>
-                  <div className="mono" style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--text-muted)' }}>
-                    {formatKhr(
-                      (selectedInvoice.balanceDueUsd > 0
-                        ? targetCollectUsd
-                        : selectedInvoice.totalUsd) * DEFAULT_KHR_RATE
-                    )}
+                    {currency === 'KHR'
+                      ? formatKhr(
+                          (selectedInvoice.balanceDueUsd > 0
+                            ? targetCollectUsd
+                            : selectedInvoice.totalUsd) * DEFAULT_KHR_RATE
+                        )
+                      : formatUsd(
+                          selectedInvoice.balanceDueUsd > 0 ? targetCollectUsd : selectedInvoice.totalUsd
+                        )}
                   </div>
                 </div>
               </div>
@@ -561,21 +589,27 @@ export function CheckoutPage() {
                 <div className="total-line">
                   <span>{t('Invoice Total')}</span>
                   <span className="mono" style={{ fontWeight: 600 }}>
-                    {formatUsd(selectedInvoice.totalUsd)} ({formatKhr(selectedInvoice.totalUsd * DEFAULT_KHR_RATE)})
+                    {currency === 'KHR'
+                      ? formatKhr(selectedInvoice.totalUsd * DEFAULT_KHR_RATE)
+                      : formatUsd(selectedInvoice.totalUsd)}
                   </span>
                 </div>
                 {selectedInvoice.paidUsd > 0 && (
                   <div className="total-line">
                     <span>{t('Already Paid')}</span>
                     <span className="mono" style={{ color: '#059669', fontWeight: 600 }}>
-                      -{formatUsd(selectedInvoice.paidUsd)}
+                      -{currency === 'KHR'
+                        ? formatKhr(selectedInvoice.paidUsd * DEFAULT_KHR_RATE)
+                        : formatUsd(selectedInvoice.paidUsd)}
                     </span>
                   </div>
                 )}
                 <div className="total-line">
                   <span>{t('Full Balance Due')}</span>
                   <span className="mono" style={{ fontWeight: 700 }}>
-                    {formatUsd(selectedInvoice.balanceDueUsd)} ({formatKhr(selectedInvoice.balanceDueUsd * DEFAULT_KHR_RATE)})
+                    {currency === 'KHR'
+                      ? formatKhr(selectedInvoice.balanceDueUsd * DEFAULT_KHR_RATE)
+                      : formatUsd(selectedInvoice.balanceDueUsd)}
                   </span>
                 </div>
               </div>
@@ -763,7 +797,9 @@ export function CheckoutPage() {
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5 }}>
                       <span>{t('Total Received (Combined):')}</span>
                       <strong className="mono">
-                        {formatUsd(totalReceivedUsd)} ({formatKhr(totalReceivedUsd * DEFAULT_KHR_RATE)})
+                        {currency === 'KHR'
+                          ? formatKhr(totalReceivedUsd * DEFAULT_KHR_RATE)
+                          : formatUsd(totalReceivedUsd)}
                       </strong>
                     </div>
 
@@ -782,10 +818,9 @@ export function CheckoutPage() {
                         </span>
                         <div style={{ textAlign: 'right' }}>
                           <div className="mono" style={{ fontSize: 20, fontWeight: 800, color: '#059669' }}>
-                            {formatUsd(changeUsd)}
-                          </div>
-                          <div className="mono" style={{ fontSize: 13, fontWeight: 700, color: '#047857' }}>
-                            {formatKhr(changeUsd * DEFAULT_KHR_RATE)}
+                            {currency === 'KHR'
+                              ? formatKhr(changeUsd * DEFAULT_KHR_RATE)
+                              : formatUsd(changeUsd)}
                           </div>
                         </div>
                       </div>
@@ -800,7 +835,9 @@ export function CheckoutPage() {
                       >
                         <span>{t('Remaining Balance After Payment:')}</span>
                         <strong className="mono">
-                          {formatUsd(remainingDueAfterUsd)} ({formatKhr(remainingDueAfterUsd * DEFAULT_KHR_RATE)})
+                          {currency === 'KHR'
+                            ? formatKhr(remainingDueAfterUsd * DEFAULT_KHR_RATE)
+                            : formatUsd(remainingDueAfterUsd)}
                         </strong>
                       </div>
                     )}
@@ -839,7 +876,7 @@ export function CheckoutPage() {
         open={Boolean(receiptTx)}
         onClose={() => setReceiptTx(null)}
         title={`Receipt ${receiptTx?.receiptNumber ?? ''}`}
-        size="md"
+        size="lg"
         footer={
           <button
             type="button"
@@ -852,56 +889,14 @@ export function CheckoutPage() {
         }
       >
         {receiptTx && (
-          <div className="invoice-doc">
-            <div className="invoice-doc-header">
-              <div>
-                <div style={{ fontFamily: 'var(--font-serif)', fontSize: 18, fontWeight: 700 }}>
-                  Refine Aesthetics
-                </div>
-                <div style={{ fontSize: 11.5, opacity: 0.85 }}>Official POS Receipt</div>
-              </div>
-              <div style={{ textAlign: 'right' }}>
-                <div className="mono" style={{ fontWeight: 600 }}>{receiptTx.receiptNumber}</div>
-                <div className="mono" style={{ fontSize: 11.5, opacity: 0.85 }}>
-                  {formatDateDdMmYyyy(receiptTx.createdAt.slice(0, 10))}
-                </div>
-              </div>
-            </div>
-            <div className="invoice-doc-body">
-              <div><strong>Patient:</strong> {receiptTx.patientName}</div>
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th>Item</th>
-                    <th>Qty</th>
-                    <th>Unit</th>
-                    <th>Amount</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {receiptTx.items.map((item, i) => (
-                    <tr key={i}>
-                      <td>{item.name}</td>
-                      <td className="mono">{item.quantity}</td>
-                      <td className="mono">{formatUsd(item.unitPriceUsd)}</td>
-                      <td className="mono">{formatUsd(item.unitPriceUsd * item.quantity)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid #e2e8f0', paddingTop: 10 }}>
-                <div>
-                  <div>Total: <strong className="mono">{formatUsd(receiptTx.totalUsd)}</strong></div>
-                  <div className="mono" style={{ fontSize: 12, color: '#64748b' }}>
-                    {formatKhr(receiptTx.totalUsd * DEFAULT_KHR_RATE)}
-                  </div>
-                </div>
-                <div style={{ textAlign: 'right' }}>
-                  <div>Paid: <strong className="mono">{formatUsd(receiptTx.paidUsd)}</strong></div>
-                  <div>Due: <strong className="mono">{formatUsd(receiptTx.balanceDueUsd)}</strong></div>
-                </div>
-              </div>
-            </div>
+          <div ref={invoiceExportRef}>
+            <InvoiceDocument
+              settings={clinicSettings}
+              tx={receiptTx}
+              currency={currency}
+              patientPhone={receiptPatientPhone}
+              patientCode={receiptPatientCode}
+            />
           </div>
         )}
       </Modal>

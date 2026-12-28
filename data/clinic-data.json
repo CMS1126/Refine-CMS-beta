@@ -1,0 +1,369 @@
+{
+  "refine_mock_appointments_v1": [],
+  "refine_mock_transactions_v1": [
+    {
+      "id": "tx-1798450890257-3",
+      "receiptNumber": "INV-20261228-005",
+      "patientId": "pat-1798444268998-482",
+      "patientName": "Test",
+      "currency": "USD",
+      "items": [
+        {
+          "serviceId": "srv-32",
+          "name": "Armpit Hair Removal",
+          "category": "laser",
+          "quantity": 1,
+          "sessions": 10,
+          "purchasedSessions": 10,
+          "unitPriceUsd": 349,
+          "itemDiscountUsd": 0,
+          "note": "10 Sessions"
+        },
+        {
+          "serviceId": "srv-13",
+          "name": "Botox (shoulder)",
+          "category": "botox",
+          "quantity": 1,
+          "unitPriceUsd": 299,
+          "itemDiscountUsd": 0
+        }
+      ],
+      "subtotalUsd": 648,
+      "discountUsd": 0,
+      "taxUsd": 0,
+      "totalUsd": 648,
+      "paidUsd": 100,
+      "balanceDueUsd": 548,
+      "payments": [
+        {
+          "method": "cash",
+          "amountUsd": 100,
+          "date": "2026-12-28",
+          "receivedBy": "Refine Master"
+        }
+      ],
+      "commissionUsd": 0,
+      "receivedBy": "Refine Master",
+      "invoiceTime": "16:41",
+      "createdAt": "2026-12-28T16:41:00+07:00"
+    },
+    {
+      "id": "tx-1798450238615-2",
+      "receiptNumber": "INV-20261228-004",
+      "patientId": "pat-1798444268998-482",
+      "patientName": "Test",
+      "currency": "USD",
+      "items": [
+        {
+          "serviceId": "srv-33",
+          "name": "Beard Hair Removal",
+          "category": "laser",
+          "quantity": 1,
+          "sessions": 5,
+          "purchasedSessions": 5,
+          "unitPriceUsd": 199,
+          "itemDiscountUsd": 0,
+          "note": "5 Sessions"
+        },
+        {
+          "serviceId": "srv-10",
+          "name": "Botox (Glabella) USA",
+          "category": "botox",
+          "quantity": 1,
+          "unitPriceUsd": 299,
+          "itemDiscountUsd": 0
+        },
+        {
+          "serviceId": "srv-36",
+          "name": "Glutanex Glow",
+          "category": "skinbooster",
+          "quantity": 1,
+          "sessions": 1,
+          "purchasedSessions": 1,
+          "unitPriceUsd": 79,
+          "itemDiscountUsd": 0,
+          "note": "1 Session"
+        },
+        {
+          "serviceId": "srv-49",
+          "name": "Lypolysis Upper Arm",
+          "category": "lipo injection",
+          "quantity": 1,
+          "sessions": 1,
+          "purchasedSessions": 1,
+          "unitPriceUsd": 149,
+          "itemDiscountUsd": 0,
+          "note": "1 Session"
+        },
+        {
+          "serviceId": "srv-42",
+          "name": "Juvelook Volume",
+          "category": "biostimulator",
+          "quantity": 1,
+          "sessions": 1,
+          "purchasedSessions": 1,
+          "unitPriceUsd": 449,
+          "itemDiscountUsd": 0,
+          "note": "1 Session"
+        },
+        {
+          "serviceId": "srv-48",
+          "name": "Lypolysis Double Chin",
+          "category": "lipo injection",
+          "quantity": 1,
+          "sessions": 10,
+          "purchasedSessions": 10,
+          "unitPriceUsd": 999,
+          "itemDiscountUsd": 0,
+          "note": "10 Sessions"
+        },
+        {
+          "serviceId": "srv-76",
+          "name": "Melasma Package Level 3",
+          "category": "package",
+          "quantity": 1,
+          "sessions": 5,
+          "purchasedSessions": 5,
+          "unitPriceUsd": 1039,
+          "itemDiscountUsd": 0,
+          "note": "5 Sessions"
+        }
+      ],
+      "subtotalUsd": 3213,
+      "discountUsd": 0,
+      "taxUsd": 0,
+      "totalUsd": 3213,
+      "paidUsd": 3213,
+      "balanceDueUsd": 0,
+      "payments": [
+        {
+          "method": "cash",
+          "amountUsd": 3213,
+          "date": "2026-12-28",
+          "receivedBy": "Refine Master"
+        }
+      ],
+      "commissionUsd": 0,
+      "receivedBy": "Refine Master",
+      "invoiceTime": "16:30",
+      "createdAt": "2026-12-28T16:30:00+07:00"
+    },
+    {
+      "id": "tx-1798449938801-1",
+      "receiptNumber": "INV-20261228-003",
+      "patientId": "pat-1798444268998-482",
+      "patientName": "Test",
+      "currency": "USD",
+      "items": [
+        {
+          "serviceId": "srv-68",
+          "name": "Spa-Classic Skin Detox",
+          "category": "spa",
+          "quantity": 1,
+          "sessions": 10,
+          "purchasedSessions": 10,
+          "unitPriceUsd": 179,
+          "itemDiscountUsd": 0,
+          "note": "10 Sessions"
+        }
+      ],
+      "subtotalUsd": 179,
+      "discountUsd": 0,
+      "taxUsd": 0,
+      "totalUsd": 179,
+      "paidUsd": 179,
+      "balanceDueUsd": 0,
+      "payments": [
+        {
+          "method": "cash",
+          "amountUsd": 179,
+          "date": "2026-12-28",
+          "receivedBy": "Refine Master"
+        }
+      ],
+      "commissionUsd": 0,
+      "receivedBy": "Refine Master",
+      "invoiceTime": "14:56",
+      "createdAt": "2026-12-28T14:56:00+07:00"
+    },
+    {
+      "id": "tx-1798444498754-3",
+      "receiptNumber": "INV-20261228-002",
+      "patientId": "pat-1798444268998-482",
+      "patientName": "Test",
+      "currency": "USD",
+      "items": [
+        {
+          "serviceId": "srv-34",
+          "name": "CO2 Laser (Half Face)",
+          "category": "laser",
+          "quantity": 1,
+          "sessions": 5,
+          "purchasedSessions": 5,
+          "unitPriceUsd": 359,
+          "itemDiscountUsd": 0,
+          "note": "5 Sessions"
+        }
+      ],
+      "subtotalUsd": 359,
+      "discountUsd": 0,
+      "taxUsd": 0,
+      "totalUsd": 359,
+      "paidUsd": 359,
+      "balanceDueUsd": 0,
+      "payments": [
+        {
+          "method": "cash",
+          "amountUsd": 359,
+          "date": "2026-12-28",
+          "receivedBy": "Refine Master"
+        }
+      ],
+      "commissionUsd": 0,
+      "invoiceTime": "14:54",
+      "createdAt": "2026-12-28T14:54:00+07:00",
+      "receivedBy": "Refine Master"
+    },
+    {
+      "id": "tx-1798444408097-2",
+      "receiptNumber": "INV-20261228-001",
+      "patientId": "pat-1798444268998-482",
+      "patientName": "Test",
+      "currency": "USD",
+      "items": [
+        {
+          "serviceId": "srv-34",
+          "name": "CO2 Laser (Half Face)",
+          "category": "laser",
+          "quantity": 1,
+          "sessions": 3,
+          "purchasedSessions": 3,
+          "unitPriceUsd": 239,
+          "itemDiscountUsd": 0,
+          "note": "3 Sessions"
+        }
+      ],
+      "subtotalUsd": 239,
+      "discountUsd": 0,
+      "taxUsd": 0,
+      "totalUsd": 239,
+      "paidUsd": 239,
+      "balanceDueUsd": 0,
+      "payments": [
+        {
+          "method": "cash",
+          "amountUsd": 239,
+          "date": "2026-12-28",
+          "receivedBy": "Refine Master"
+        }
+      ],
+      "commissionUsd": 0,
+      "invoiceTime": "14:53",
+      "createdAt": "2026-12-28T14:53:00+07:00",
+      "receivedBy": "Refine Master"
+    }
+  ],
+  "refine_mock_packages_v1": [
+    {
+      "id": "pkg-1798451669607-7085",
+      "patientId": "pat-1798444268998-482",
+      "invoiceId": "tx-1798450890257-3",
+      "packageName": "Armpit Hair Removal",
+      "totalSessions": 10,
+      "remainingSessions": 10,
+      "purchasePriceUsd": 349,
+      "purchasedAt": "2026-12-28"
+    },
+    {
+      "id": "pkg-1798450238616-4259",
+      "patientId": "pat-1798444268998-482",
+      "invoiceId": "tx-1798450238615-2",
+      "packageName": "Melasma Package Level 3",
+      "totalSessions": 5,
+      "remainingSessions": 5,
+      "purchasePriceUsd": 1039,
+      "purchasedAt": "2026-12-28"
+    },
+    {
+      "id": "pkg-1798450238616-7191",
+      "patientId": "pat-1798444268998-482",
+      "invoiceId": "tx-1798450238615-2",
+      "packageName": "Lypolysis Double Chin",
+      "totalSessions": 10,
+      "remainingSessions": 10,
+      "purchasePriceUsd": 999,
+      "purchasedAt": "2026-12-28"
+    },
+    {
+      "id": "pkg-1798450238616-8472",
+      "patientId": "pat-1798444268998-482",
+      "invoiceId": "tx-1798450238615-2",
+      "packageName": "Beard Hair Removal",
+      "totalSessions": 5,
+      "remainingSessions": 5,
+      "purchasePriceUsd": 199,
+      "purchasedAt": "2026-12-28"
+    },
+    {
+      "id": "pkg-1798449938802-8426",
+      "patientId": "pat-1798444268998-482",
+      "invoiceId": "tx-1798449938801-1",
+      "packageName": "Spa-Classic Skin Detox",
+      "totalSessions": 10,
+      "remainingSessions": 10,
+      "purchasePriceUsd": 179,
+      "purchasedAt": "2026-12-28"
+    },
+    {
+      "id": "pkg-1798444498754-6118",
+      "patientId": "pat-1798444268998-482",
+      "invoiceId": "tx-1798444498754-3",
+      "packageName": "CO2 Laser (Half Face)",
+      "totalSessions": 5,
+      "remainingSessions": 4,
+      "purchasePriceUsd": 359,
+      "purchasedAt": "2026-12-28",
+      "deductionHistory": [
+        {
+          "id": "ded-1798444505103-663",
+          "date": "2026-12-28",
+          "time": "14:55",
+          "sessionsDeducted": 1,
+          "remainingAfter": 4,
+          "deductedBy": "Refine Master"
+        }
+      ]
+    },
+    {
+      "id": "pkg-1798444408097-2181",
+      "patientId": "pat-1798444268998-482",
+      "invoiceId": "tx-1798444408097-2",
+      "packageName": "CO2 Laser (Half Face)",
+      "totalSessions": 3,
+      "remainingSessions": 3,
+      "purchasePriceUsd": 239,
+      "purchasedAt": "2026-12-28"
+    }
+  ],
+  "refine_mock_notes_v1": [
+    {
+      "id": "pn-1798451614043-686",
+      "patientId": "pat-1798444268998-482",
+      "date": "2026-12-28",
+      "title": "123",
+      "content": "1234",
+      "authorName": "Refine Master",
+      "done": false
+    },
+    {
+      "id": "pn-1798451607893-519",
+      "patientId": "pat-1798444268998-482",
+      "date": "2026-12-28",
+      "title": "123",
+      "content": "123",
+      "authorName": "Refine Master",
+      "done": false
+    }
+  ],
+  "refine_mock_staff_v1": []
+}

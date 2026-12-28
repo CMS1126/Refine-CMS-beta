@@ -12,6 +12,7 @@ const ROUTE_TITLES: Record<string, string> = {
   '/inventory': 'Inventory',
   '/inventory-management': 'Inventory Management',
   '/reports': 'Reports',
+  '/hr': 'HR',
   '/settings': 'Settings',
 };
 

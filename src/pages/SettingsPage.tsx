@@ -1,12 +1,22 @@
 import {
   Download,
   Eye,
+  Heart,
+  Paintbrush,
+  Plus,
   Save,
+  Shield,
+  Sparkles,
+  Star,
+  Stethoscope,
+  Trash2,
   Upload,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { InvoiceDocument } from '../components/invoice/InvoiceDocument';
+import { Modal } from '../components/ui/Modal';
 import { useLanguage } from '../context/LanguageContext';
 import { services } from '../services';
 import type { ClinicSettings, Gender } from '../types/clinic';
@@ -35,6 +45,8 @@ export function SettingsPage({ initialTab }: { initialTab?: 'general' | 'staff' 
   const activeTab: 'general' | 'staff' =
     searchParams.get('tab') === 'staff' || initialTab === 'staff' ? 'staff' : 'general';
   const [settings, setSettings] = useState<ClinicSettings | null>(null);
+  const [designerOpen, setDesignerOpen] = useState(false);
+  const designerExportRef = useRef<HTMLDivElement | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
@@ -108,35 +120,15 @@ export function SettingsPage({ initialTab }: { initialTab?: 'general' | 'staff' 
         <div>
           <h2 style={{ margin: 0, fontSize: 24, fontWeight: 800 }}>{t('System Settings')}</h2>
           <p style={{ margin: '2px 0 0', fontSize: 13, color: 'var(--text-muted)' }}>
-            {t('Configure clinic parameters, visibility, and staff directory')}
+            {t('Configure clinic parameters, visibility, and invoice design')}
           </p>
-        </div>
-
-        <div className="segmented">
-          <button
-            type="button"
-            className={`segmented-btn ${activeTab === 'general' ? 'active' : ''}`}
-            onClick={() => setTab('general')}
-          >
-            {t('System Settings')}
-          </button>
-          <button
-            type="button"
-            className={`segmented-btn ${activeTab === 'staff' ? 'active' : ''}`}
-            onClick={() => setTab('staff')}
-          >
-            {t('Staff List')}
-          </button>
         </div>
       </div>
 
-      {activeTab === 'staff' ? (
-        <StaffPage embedded />
-      ) : (
-        <form
-          onSubmit={handleSave}
-          style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
-        >
+      <form
+        onSubmit={handleSave}
+        style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
+      >
       {/* Section 2: Clinic Information */}
       <div className="card">
         <div className="card-header">
@@ -381,6 +373,495 @@ export function SettingsPage({ initialTab }: { initialTab?: 'general' | 'staff' 
         </div>
       </div>
 
+      {/* Invoice / Receipt Template */}
+      <div className="card">
+        <div className="card-header">
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Upload size={16} />
+              <h3 className="card-title">{t('Invoice / Receipt Template')}</h3>
+            </div>
+            <p className="card-subtitle">
+              {t('Upload a custom letterhead or invoice template image (PNG, JPG, WEBP, SVG) to use when printing receipts.')}
+            </p>
+          </div>
+        </div>
+        <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+            <label className="btn btn-secondary" style={{ cursor: 'pointer' }}>
+              <Upload size={14} />
+              {t('Upload Invoice Template')}
+              <input
+                type="file"
+                accept=".png,.jpg,.jpeg,.webp,.svg"
+                style={{ display: 'none' }}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  const reader = new FileReader();
+                  reader.onload = () => {
+                    if (typeof reader.result === 'string') {
+                      setSettings({
+                        ...settings,
+                        invoiceTemplateDataUrl: reader.result,
+                        invoiceTemplateName: file.name,
+                      });
+                    }
+                  };
+                  reader.readAsDataURL(file);
+                }}
+              />
+            </label>
+            {settings.invoiceTemplateDataUrl && (
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() =>
+                  setSettings({
+                    ...settings,
+                    invoiceTemplateDataUrl: undefined,
+                    invoiceTemplateName: undefined,
+                  })
+                }
+              >
+                {t('Remove Template')}
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => setDesignerOpen(true)}
+            >
+              <Paintbrush size={14} />
+              {t('Customize Invoice')}
+            </button>
+            {settings.invoiceTemplateName && (
+              <span className="mono" style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
+                {settings.invoiceTemplateName}
+              </span>
+            )}
+          </div>
+          {settings.invoiceTemplateDataUrl && (
+            <div
+              style={{
+                border: '1px solid var(--border-color)',
+                borderRadius: 10,
+                padding: 12,
+                background: '#fff',
+                maxWidth: 460,
+              }}
+            >
+              <img
+                src={settings.invoiceTemplateDataUrl}
+                alt="Invoice Template Preview"
+                style={{ width: '100%', maxHeight: 200, objectFit: 'contain', display: 'block' }}
+              />
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Invoice Designer Modal */}
+      <Modal
+        open={designerOpen}
+        onClose={() => setDesignerOpen(false)}
+        title={t('Invoice Designer')}
+        size="xl"
+        footer={
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => setDesignerOpen(false)}
+            >
+              {t('Cancel')}
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={async () => {
+                await services.settings.save(settings);
+                setDesignerOpen(false);
+                showToast('Invoice design saved');
+              }}
+            >
+              <Save size={14} />
+              {t('Apply & Save')}
+            </button>
+          </div>
+        }
+      >
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20, alignItems: 'start' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div className="form-group">
+              <label>{t('Invoice Logo')}</label>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <label className="btn btn-secondary" style={{ cursor: 'pointer' }}>
+                  <Upload size={14} />
+                  {t('Upload Logo')}
+                  <input
+                    type="file"
+                    accept=".png,.jpg,.jpeg,.webp,.svg"
+                    style={{ display: 'none' }}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      const reader = new FileReader();
+                      reader.onload = () => {
+                        if (typeof reader.result === 'string') {
+                          setSettings({
+                            ...settings,
+                            invoiceDesign: {
+                              ...settings.invoiceDesign,
+                              invoiceLogoDataUrl: reader.result,
+                            },
+                          });
+                        }
+                      };
+                      reader.readAsDataURL(file);
+                    }}
+                  />
+                </label>
+                {settings.invoiceDesign?.invoiceLogoDataUrl && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    onClick={() =>
+                      setSettings({
+                        ...settings,
+                        invoiceDesign: {
+                          ...settings.invoiceDesign,
+                          invoiceLogoDataUrl: undefined,
+                        },
+                      })
+                    }
+                  >
+                    {t('Remove')}
+                  </button>
+                )}
+              </div>
+            </div>
+            <div className="form-group">
+              <label>
+                {t('Logo Size')} ({settings.invoiceDesign?.invoiceLogoHeightPx ?? settings.logoHeightPx ?? 48}px)
+              </label>
+              <input
+                type="range"
+                min={24}
+                max={120}
+                value={settings.invoiceDesign?.invoiceLogoHeightPx ?? settings.logoHeightPx ?? 48}
+                onChange={(e) =>
+                  setSettings({
+                    ...settings,
+                    invoiceDesign: {
+                      ...settings.invoiceDesign,
+                      invoiceLogoHeightPx: Number(e.target.value),
+                    },
+                  })
+                }
+              />
+            </div>
+            <div className="form-group">
+              <label>{t('Header Title')}</label>
+              <input
+                className="input"
+                value={settings.invoiceDesign?.headerTitle ?? settings.clinicName}
+                onChange={(e) =>
+                  setSettings({
+                    ...settings,
+                    invoiceDesign: { ...settings.invoiceDesign, headerTitle: e.target.value },
+                  })
+                }
+              />
+            </div>
+            <div className="form-group">
+              <label>{t('Header Subtitle')}</label>
+              <input
+                className="input"
+                value={settings.invoiceDesign?.headerSubtitle ?? 'Official POS Receipt'}
+                onChange={(e) =>
+                  setSettings({
+                    ...settings,
+                    invoiceDesign: { ...settings.invoiceDesign, headerSubtitle: e.target.value },
+                  })
+                }
+              />
+            </div>
+            <div className="form-group">
+              <label>{t('Accent Color')}</label>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <input
+                  type="color"
+                  value={settings.invoiceDesign?.accentColor ?? '#1d4ed8'}
+                  onChange={(e) =>
+                    setSettings({
+                      ...settings,
+                      invoiceDesign: { ...settings.invoiceDesign, accentColor: e.target.value },
+                    })
+                  }
+                  style={{ width: 44, height: 36, padding: 2, borderRadius: 6, border: '1px solid var(--border-color)' }}
+                />
+                <span className="mono" style={{ fontSize: 12.5 }}>
+                  {settings.invoiceDesign?.accentColor ?? '#1d4ed8'}
+                </span>
+              </div>
+            </div>
+            <div className="form-group">
+              <label>{t('Info Box Background')}</label>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <input
+                  type="color"
+                  value={settings.invoiceDesign?.metaBoxBgColor ?? '#f8fafc'}
+                  onChange={(e) =>
+                    setSettings({
+                      ...settings,
+                      invoiceDesign: { ...settings.invoiceDesign, metaBoxBgColor: e.target.value },
+                    })
+                  }
+                  style={{ width: 44, height: 36, padding: 2, borderRadius: 6, border: '1px solid var(--border-color)' }}
+                />
+                <span className="mono" style={{ fontSize: 12.5 }}>
+                  {settings.invoiceDesign?.metaBoxBgColor ?? '#f8fafc'}
+                </span>
+              </div>
+            </div>
+            <div className="form-group">
+              <label>{t('Aesthetic Clinic Template')}</label>
+              <select
+                className="select"
+                value={settings.invoiceDesign?.templateStyle ?? 'refine-classic'}
+                onChange={(e) =>
+                  setSettings({
+                    ...settings,
+                    invoiceDesign: {
+                      ...settings.invoiceDesign,
+                      templateStyle: e.target.value as
+                        | 'refine-classic'
+                        | 'luxe-editorial'
+                        | 'modern-medspa'
+                        | 'minimal-clinical'
+                        | 'botanical-atelier',
+                    },
+                  })
+                }
+              >
+                <option value="refine-classic">1. Refine Classic (Olive &amp; Clean White)</option>
+                <option value="luxe-editorial">2. Luxe Editorial (Champagne Gold Frame)</option>
+                <option value="modern-medspa">3. Modern MedSpa (Sleek Gradient Header)</option>
+                <option value="minimal-clinical">4. Minimal Clinical (Sharp Monochrome)</option>
+                <option value="botanical-atelier">5. Botanical Atelier (Warm Sage &amp; Cream)</option>
+              </select>
+            </div>
+            <div className="form-group">
+              <label>{t('Theme / Style')}</label>
+              <select
+                className="select"
+                value={settings.invoiceDesign?.theme ?? 'classic'}
+                onChange={(e) =>
+                  setSettings({
+                    ...settings,
+                    invoiceDesign: {
+                      ...settings.invoiceDesign,
+                      theme: e.target.value as 'classic' | 'modern' | 'minimal' | 'elegant',
+                    },
+                  })
+                }
+              >
+                <option value="classic">Classic (Solid Header)</option>
+                <option value="modern">Modern (Rounded &amp; Gradient)</option>
+                <option value="minimal">Minimal (Clean Border)</option>
+                <option value="elegant">Elegant (Double Frame)</option>
+              </select>
+            </div>
+            <div className="form-group">
+              <label>{t('Font')}</label>
+              <select
+                className="select"
+                value={settings.invoiceDesign?.fontFamily ?? 'sans'}
+                onChange={(e) =>
+                  setSettings({
+                    ...settings,
+                    invoiceDesign: {
+                      ...settings.invoiceDesign,
+                      fontFamily: e.target.value as 'sans' | 'serif' | 'mono',
+                    },
+                  })
+                }
+              >
+                <option value="sans">Sans-serif (Clean)</option>
+                <option value="serif">Serif (Editorial)</option>
+                <option value="mono">Monospace (Receipt)</option>
+              </select>
+            </div>
+            <div className="form-group">
+              <label>{t('Header Icon')}</label>
+              <select
+                className="select"
+                value={settings.invoiceDesign?.icon ?? 'none'}
+                onChange={(e) =>
+                  setSettings({
+                    ...settings,
+                    invoiceDesign: {
+                      ...settings.invoiceDesign,
+                      icon: e.target.value as 'none' | 'sparkles' | 'heart' | 'shield' | 'star' | 'stethoscope',
+                    },
+                  })
+                }
+              >
+                <option value="none">None</option>
+                <option value="sparkles">Sparkles</option>
+                <option value="heart">Heart</option>
+                <option value="shield">Shield</option>
+                <option value="star">Star</option>
+                <option value="stethoscope">Stethoscope</option>
+              </select>
+            </div>
+            <div className="form-group">
+              <label>{t('Footer Note')}</label>
+              <input
+                className="input"
+                placeholder="Thank you for your business!"
+                value={settings.invoiceDesign?.footerNote ?? ''}
+                onChange={(e) =>
+                  setSettings({
+                    ...settings,
+                    invoiceDesign: { ...settings.invoiceDesign, footerNote: e.target.value },
+                  })
+                }
+              />
+            </div>
+            <div className="form-group">
+              <label>{t('Footer Sub-Note (Khmer)')}</label>
+              <input
+                className="input"
+                placeholder="សូមអរគុណដែលជ្រើសរើសគ្លីនិករបស់យើង!"
+                value={settings.invoiceDesign?.footerSubNote ?? ''}
+                onChange={(e) =>
+                  setSettings({
+                    ...settings,
+                    invoiceDesign: { ...settings.invoiceDesign, footerSubNote: e.target.value },
+                  })
+                }
+              />
+            </div>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={settings.invoiceDesign?.showClinicPhone ?? true}
+                onChange={(e) =>
+                  setSettings({
+                    ...settings,
+                    invoiceDesign: { ...settings.invoiceDesign, showClinicPhone: e.target.checked },
+                  })
+                }
+              />
+              <span>{t('Show Clinic Phone')}</span>
+            </label>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={settings.invoiceDesign?.showClinicAddress ?? true}
+                onChange={(e) =>
+                  setSettings({
+                    ...settings,
+                    invoiceDesign: { ...settings.invoiceDesign, showClinicAddress: e.target.checked },
+                  })
+                }
+              />
+              <span>{t('Show Clinic Address')}</span>
+            </label>
+
+            {/* Info Box Fields Editor */}
+            <div style={{ borderTop: '1px solid var(--border-color)', paddingTop: 10, marginTop: 4 }}>
+              <strong style={{ fontSize: 13, display: 'block', marginBottom: 8 }}>
+                {t('Info Box Fields')}
+              </strong>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {(
+                  [
+                    { labelKey: 'invoiceNoLabel', defaultLabel: 'Invoice No.', toggleKey: null },
+                    { labelKey: 'dateLabel', defaultLabel: 'Date', toggleKey: null },
+                    { labelKey: 'timeLabel', defaultLabel: 'ម៉ោង / Time', toggleKey: 'showTime' },
+                    { labelKey: 'patientLabel', defaultLabel: 'Patient', toggleKey: 'showPatient' },
+                    { labelKey: 'patientIdLabel', defaultLabel: 'Customer ID', toggleKey: 'showPatientId' },
+                    { labelKey: 'doctorLabel', defaultLabel: 'គ្រូពេទ្យ / Doctor', toggleKey: 'showDoctor' },
+                    { labelKey: 'statusLabel', defaultLabel: 'Status', toggleKey: 'showStatus' },
+                    { labelKey: 'paymentLabel', defaultLabel: 'វិធីបង់ / Payment', toggleKey: 'showPayment' },
+                  ] as const
+                ).map(({ labelKey, defaultLabel, toggleKey }) => {
+                  const mf = settings.invoiceDesign?.metaFields ?? {};
+                  const checked = toggleKey ? (mf[toggleKey] ?? true) : true;
+                  return (
+                    <div key={labelKey} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        disabled={!toggleKey}
+                        onChange={(e) => {
+                          if (!toggleKey) return;
+                          setSettings({
+                            ...settings,
+                            invoiceDesign: {
+                              ...settings.invoiceDesign,
+                              metaFields: { ...mf, [toggleKey]: e.target.checked },
+                            },
+                          });
+                        }}
+                      />
+                      <input
+                        className="input"
+                        style={{ padding: '4px 8px', fontSize: 12, flex: 1 }}
+                        placeholder={defaultLabel}
+                        value={mf[labelKey] ?? ''}
+                        onChange={(e) =>
+                          setSettings({
+                            ...settings,
+                            invoiceDesign: {
+                              ...settings.invoiceDesign,
+                              metaFields: { ...mf, [labelKey]: e.target.value },
+                            },
+                          })
+                        }
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* Live A5 Preview (exact same component as Checkout) */}
+          <div ref={designerExportRef}>
+            <InvoiceDocument
+              settings={settings}
+              currency="USD"
+              compact
+              patientPhone="092 794 040"
+              tx={{
+                id: 'sample-tx',
+                receiptNumber: 'INV-0001',
+                patientId: 'P0001',
+                patientName: 'Sample Patient',
+                items: [
+                  {
+                    serviceId: 'srv-1',
+                    name: 'CO2 Laser (Half Face)',
+                    quantity: 1,
+                    unitPriceUsd: 359,
+                  },
+                ],
+                totalUsd: 359,
+                paidUsd: 359,
+                balanceDueUsd: 0,
+                paymentMethod: 'aba',
+                payments: [],
+                createdAt: new Date().toISOString(),
+              }}
+            />
+          </div>
+        </div>
+      </Modal>
+
       {/* Section 5: Data Management */}
       <div className="card">
         <div className="card-header">
@@ -436,8 +917,7 @@ export function SettingsPage({ initialTab }: { initialTab?: 'general' | 'staff' 
           {t('Save All Settings')}
         </button>
       </div>
-        </form>
-      )}
+      </form>
     </div>
   );
 }

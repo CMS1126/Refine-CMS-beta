@@ -29,7 +29,8 @@ function AppRoutes() {
         <Route path="/appointments" element={<AppointmentsPage />} />
         <Route path="/invoices" element={<Navigate to="/reports?tab=invoices" replace />} />
         <Route path="/checkout" element={<CheckoutPage />} />
-        <Route path="/staff" element={<Navigate to="/settings?tab=staff" replace />} />
+        <Route path="/hr" element={<StaffPage />} />
+        <Route path="/staff" element={<Navigate to="/hr" replace />} />
         <Route path="/staff/:id/performance" element={<StaffPage />} />
         <Route path="/services" element={<InventoryPage initialTab="services" />} />
         <Route path="/inventory" element={<Navigate to="/inventory-management" replace />} />

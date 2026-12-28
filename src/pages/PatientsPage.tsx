@@ -5,6 +5,7 @@ import {
   CreditCard,
   DollarSign,
   Eye,
+  FileText,
   Filter,
   History,
   ImagePlus,
@@ -12,15 +13,17 @@ import {
   Pen,
   Pin,
   Plus,
+  Printer,
   Search,
   Send,
   Trash2,
   User,
   WrapText,
 } from 'lucide-react';
-import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { InvoiceDocument } from '../components/invoice/InvoiceDocument';
 import { ChargeInvoiceModal } from '../components/modals/ChargeInvoiceModal';
 import { DatePicker } from '../components/ui/DatePicker';
 import { Modal } from '../components/ui/Modal';
@@ -29,6 +32,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { services } from '../services';
 import type { PatientOverviewRow } from '../services/types';
 import type {
+  ClinicSettings,
   Gender,
   Patient,
   PatientNote,
@@ -37,6 +41,7 @@ import type {
   ServiceItem,
   StaffMember,
 } from '../types/clinic';
+import { downloadInvoicePdf } from '../utils/exportPdf';
 import {
   DEFAULT_KHR_RATE,
   formatDateDdMmYyyy,
@@ -106,6 +111,23 @@ export function PatientsPage() {
   const [payPatient, setPayPatient] = useState<Patient | null>(null);
   const [pendingInvoices, setPendingInvoices] = useState<PosTransaction[]>([]);
   const [selectedInvId, setSelectedInvId] = useState('');
+  const [clinicSettings, setClinicSettings] = useState<ClinicSettings | null>(null);
+  const payInvoiceRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const refreshSettings = () => {
+      void services.settings.get().then(setClinicSettings);
+    };
+    refreshSettings();
+    window.addEventListener('clinic-settings-updated', refreshSettings);
+    return () => window.removeEventListener('clinic-settings-updated', refreshSettings);
+  }, []);
+
+  useEffect(() => {
+    if (payPatient) {
+      void services.settings.get().then(setClinicSettings);
+    }
+  }, [payPatient]);
   const [payMode, setPayMode] = useState<'full' | 'partial'>('full');
   const [payAmountUsd, setPayAmountUsd] = useState('0');
 
@@ -1106,8 +1128,28 @@ export function PatientsPage() {
                 {t('Cancel Invoice')}
               </button>
             )}
-            <button type="button" className="btn" onClick={() => setPayPatient(null)}>
-              {t('Cancel')}
+            <button
+              type="button"
+              className="btn"
+              disabled={!selectedInvoice}
+              onClick={() => window.print()}
+            >
+              <Printer size={14} />
+              {t('Print')}
+            </button>
+            <button
+              type="button"
+              className="btn"
+              disabled={!selectedInvoice}
+              onClick={() =>
+                void downloadInvoicePdf(
+                  payInvoiceRef.current?.querySelector('.invoice-doc') as HTMLElement | null,
+                  `Invoice_${selectedInvoice?.receiptNumber ?? 'receipt'}.pdf`
+                )
+              }
+            >
+              <FileText size={14} />
+              {t('PDF')}
             </button>
             <button
               type="button"
@@ -1122,6 +1164,27 @@ export function PatientsPage() {
         }
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          {selectedInvoice && (
+            <div
+              ref={payInvoiceRef}
+              style={{
+                position: 'fixed',
+                left: '-9999px',
+                top: 0,
+                width: '148mm',
+                background: '#ffffff',
+                pointerEvents: 'none',
+              }}
+            >
+              <InvoiceDocument
+                settings={clinicSettings}
+                tx={selectedInvoice}
+                currency="USD"
+                patientPhone={payPatient?.phone}
+                patientCode={payPatient?.code}
+              />
+            </div>
+          )}
           <div
             style={{
               background: '#eff6ff',

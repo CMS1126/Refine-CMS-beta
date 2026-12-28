@@ -6,6 +6,7 @@ import {
   LayoutDashboard,
   Settings,
   Sparkles,
+  Users,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { NavLink } from 'react-router-dom';
@@ -24,6 +25,7 @@ const NAV_ITEMS = [
   { to: '/services', label: 'Services', icon: Sparkles },
   { to: '/inventory-management', label: 'Inventory Mgmt', icon: ClipboardList },
   { to: '/reports', label: 'Reports', icon: BarChart3 },
+  { to: '/hr', label: 'HR', icon: Users },
   { to: '/settings', label: 'Settings', icon: Settings },
 ];
 
