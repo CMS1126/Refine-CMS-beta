@@ -23,7 +23,7 @@ const NAV_ITEMS = [
   { to: '/appointments', label: 'Appointments', icon: CalendarDays },
   { to: '/checkout', label: 'Checkout', icon: CreditCard },
   { to: '/services', label: 'Services', icon: Sparkles },
-  { to: '/inventory-management', label: 'Inventory Mgmt', icon: ClipboardList },
+  { to: '/inventory-management', label: 'Inventory', icon: ClipboardList },
   { to: '/reports', label: 'Reports', icon: BarChart3 },
   { to: '/hr', label: 'HR', icon: Users },
   { to: '/settings', label: 'Settings', icon: Settings },
