@@ -4,7 +4,7 @@ import { AppShell } from './components/layout/AppShell';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { LanguageProvider } from './context/LanguageContext';
 import { ThemeProvider } from './context/ThemeContext';
-import { ActivationPage } from './pages/ActivationPage';
+import { LicenseLockPage } from './pages/LicenseLockPage';
 import { AppointmentsPage } from './pages/AppointmentsPage';
 import { CheckoutPage } from './pages/CheckoutPage';
 import { InventoryManagementPage } from './pages/InventoryManagementPage';
@@ -15,40 +15,35 @@ import { PatientsPage } from './pages/PatientsPage';
 import { ReportsPage } from './pages/ReportsPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { StaffPage } from './pages/StaffPage';
-import { checkActivation } from './services/licenseService';
+import { checkDomainLicense, type DomainLicenseStatus } from './services/licenseService';
 
 function AppRoutes() {
   const { user } = useAuth();
-  const [activationChecked, setActivationChecked] = useState(false);
-  const [activated, setActivated] = useState(false);
-  const [activationReason, setActivationReason] = useState<string | undefined>(undefined);
+  const [licenseStatus, setLicenseStatus] = useState<DomainLicenseStatus | null>(null);
 
   useEffect(() => {
-    void checkActivation().then((res) => {
-      setActivated(res.activated);
-      setActivationReason(res.reason);
-      setActivationChecked(true);
-    });
+    const verify = () => {
+      void checkDomainLicense().then(setLicenseStatus);
+    };
+    verify();
+    window.addEventListener('focus', verify);
+    const timer = window.setInterval(verify, 60000);
+    return () => {
+      window.removeEventListener('focus', verify);
+      window.clearInterval(timer);
+    };
   }, []);
 
-  if (!activationChecked) {
+  if (!licenseStatus) {
     return (
       <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)' }}>
-        Verifying license...
+        Verifying domain license...
       </div>
     );
   }
 
-  if (!activated) {
-    return (
-      <ActivationPage
-        initialReason={activationReason}
-        onActivated={() => {
-          setActivated(true);
-          setActivationReason(undefined);
-        }}
-      />
-    );
+  if (!licenseStatus.allowed) {
+    return <LicenseLockPage status={licenseStatus} />;
   }
 
   if (!user) {

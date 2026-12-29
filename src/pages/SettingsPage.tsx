@@ -1,9 +1,10 @@
 import {
   Download,
   Eye,
-  KeyRound,
+  Globe,
   Paintbrush,
   Save,
+  Trash2,
   Upload,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -13,10 +14,12 @@ import { Modal } from '../components/ui/Modal';
 import { useLanguage } from '../context/LanguageContext';
 import { services } from '../services';
 import {
-  createLicense,
-  listLicenses,
-  toggleLicenseStatus,
-  type LicenseRecord,
+  deleteDomainLicense,
+  getCurrentDomain,
+  listDomainLicenses,
+  setDomainLicenseStatus,
+  upsertDomainLicense,
+  type DomainLicenseRecord,
 } from '../services/licenseService';
 import type { ClinicSettings, Gender } from '../types/clinic';
 import { parseSpreadsheetFile, pickField } from '../utils/excelImport';
@@ -42,10 +45,10 @@ export function SettingsPage() {
   const [settings, setSettings] = useState<ClinicSettings | null>(null);
   const [designerOpen, setDesignerOpen] = useState(false);
   const designerExportRef = useRef<HTMLDivElement | null>(null);
-  const [licenses, setLicenses] = useState<LicenseRecord[]>([]);
-  const [licClinic, setLicClinic] = useState('');
-  const [licDays, setLicDays] = useState('365');
-  const [licMaxDevices, setLicMaxDevices] = useState('2');
+  const [domainLicenses, setDomainLicenses] = useState<DomainLicenseRecord[]>([]);
+  const [domInput, setDomInput] = useState('');
+  const [domClient, setDomClient] = useState('');
+  const [domDays, setDomDays] = useState('360');
   const [toast, setToast] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
@@ -57,7 +60,7 @@ export function SettingsPage() {
     services.settings.get().then((cfg) => {
       setSettings(cfg);
     });
-    void listLicenses().then(setLicenses).catch(() => {});
+    void listDomainLicenses().then(setDomainLicenses).catch(() => {});
   }, []);
 
   if (!settings) {
@@ -918,126 +921,165 @@ export function SettingsPage() {
       </div>
       </form>
 
-      {/* License & Activation Keys */}
+      {/* Domain License Manager */}
       <div className="card">
         <div className="card-header">
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <KeyRound size={16} />
-              <h3 className="card-title">{t('License & Activation Keys')}</h3>
+              <Globe size={16} />
+              <h3 className="card-title">{t('Domain License Manager')}</h3>
             </div>
             <p className="card-subtitle">
-              {t('Create activation keys with a custom duration (e.g. 30, 90, 365 days, or 0 for lifetime).')}
+              {t('Authorize specific domains and set license validity in days (e.g. 360 days, or 0 for lifetime). Current domain:')} <strong className="mono">{getCurrentDomain()}</strong>
             </p>
           </div>
         </div>
         <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 140px 130px auto', gap: 10, alignItems: 'end' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 150px auto', gap: 10, alignItems: 'end' }}>
             <div className="form-group">
-              <label>{t('Clinic / Customer Name')}</label>
+              <label>{t('Domain Name')}</label>
               <input
-                className="input"
-                placeholder="e.g. Refine Phnom Penh"
-                value={licClinic}
-                onChange={(e) => setLicClinic(e.target.value)}
+                className="input mono"
+                placeholder="e.g. refineaestheticsbeta.hostingersite.com"
+                value={domInput}
+                onChange={(e) => setDomInput(e.target.value)}
               />
             </div>
             <div className="form-group">
-              <label>{t('Duration (Days)')}</label>
+              <label>{t('Client / Clinic Name')}</label>
+              <input
+                className="input"
+                placeholder="e.g. Refine Phnom Penh"
+                value={domClient}
+                onChange={(e) => setDomClient(e.target.value)}
+              />
+            </div>
+            <div className="form-group">
+              <label>{t('Validity (Days)')}</label>
               <input
                 type="number"
                 min={0}
                 className="input mono"
-                placeholder="365 (0 = Lifetime)"
-                value={licDays}
-                onChange={(e) => setLicDays(e.target.value)}
-              />
-            </div>
-            <div className="form-group">
-              <label>{t('Max Devices')}</label>
-              <input
-                type="number"
-                min={1}
-                className="input mono"
-                value={licMaxDevices}
-                onChange={(e) => setLicMaxDevices(e.target.value)}
+                placeholder="360 (0 = Lifetime)"
+                value={domDays}
+                onChange={(e) => setDomDays(e.target.value)}
               />
             </div>
             <button
               type="button"
               className="btn btn-primary"
+              disabled={!domInput.trim()}
               onClick={async () => {
-                const daysNum = Number(licDays);
-                const created = await createLicense({
-                  clinicName: licClinic || 'Clinic',
-                  durationDays: daysNum > 0 ? daysNum : null,
-                  maxDevices: Math.max(1, Number(licMaxDevices) || 1),
+                const daysNum = Number(domDays);
+                const saved = await upsertDomainLicense({
+                  domain: domInput,
+                  clientName: domClient,
+                  validityDays: daysNum > 0 ? daysNum : null,
                 });
-                if (created) {
-                  setLicenses((prev) => [created, ...prev]);
-                  setLicClinic('');
-                  showToast(`Created key: ${created.code}`);
+                if (saved) {
+                  setDomainLicenses((prev) => [
+                    saved,
+                    ...prev.filter((x) => x.domain !== saved.domain),
+                  ]);
+                  setDomInput('');
+                  setDomClient('');
+                  showToast(`Saved license for ${saved.domain}`);
                 }
               }}
             >
-              {t('Generate Key')}
+              {t('Save / Update Domain')}
             </button>
           </div>
 
-          {licenses.length > 0 && (
+          {domainLicenses.length > 0 && (
             <div className="table-wrap">
               <table className="table">
                 <thead>
                   <tr>
-                    <th>Code</th>
-                    <th>Clinic</th>
-                    <th>Duration</th>
-                    <th>Expires</th>
-                    <th>Devices</th>
+                    <th>Domain</th>
+                    <th>Client</th>
+                    <th>Validity</th>
+                    <th>Expires On</th>
+                    <th>Remaining</th>
                     <th>Status</th>
-                    <th></th>
+                    <th style={{ textAlign: 'right' }}>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {licenses.map((lic) => (
-                    <tr key={lic.code}>
-                      <td className="mono" style={{ fontWeight: 700 }}>{lic.code}</td>
-                      <td>{lic.clinic_name || '-'}</td>
-                      <td className="mono">
-                        {lic.duration_days ? `${lic.duration_days} days` : 'Lifetime'}
-                      </td>
-                      <td className="mono">
-                        {lic.expires_at
-                          ? new Date(lic.expires_at).toLocaleDateString()
-                          : lic.duration_days
-                          ? 'Starts on activation'
-                          : 'Never'}
-                      </td>
-                      <td className="mono">
-                        {(lic.activated_devices?.length ?? 0)} / {lic.max_devices}
-                      </td>
-                      <td>
-                        <span className={`badge ${lic.status === 'active' ? 'badge-success' : 'badge-warning'}`}>
-                          {lic.status}
-                        </span>
-                      </td>
-                      <td style={{ textAlign: 'right' }}>
-                        <button
-                          type="button"
-                          className="btn btn-sm"
-                          onClick={async () => {
-                            const next = lic.status === 'active' ? 'revoked' : 'active';
-                            await toggleLicenseStatus(lic.code, next);
-                            setLicenses((prev) =>
-                              prev.map((x) => (x.code === lic.code ? { ...x, status: next } : x))
-                            );
-                          }}
-                        >
-                          {lic.status === 'active' ? 'Revoke' : 'Reactivate'}
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
+                  {domainLicenses.map((lic) => {
+                    const msLeft = lic.expires_at
+                      ? new Date(lic.expires_at).getTime() - Date.now()
+                      : null;
+                    const daysLeft = msLeft !== null ? Math.ceil(msLeft / 86400000) : null;
+                    const isExpired = daysLeft !== null && daysLeft <= 0;
+                    return (
+                      <tr key={lic.domain}>
+                        <td className="mono" style={{ fontWeight: 700 }}>{lic.domain}</td>
+                        <td>{lic.client_name || '-'}</td>
+                        <td className="mono">
+                          {lic.validity_days ? `${lic.validity_days} days` : 'Lifetime'}
+                        </td>
+                        <td className="mono">
+                          {lic.expires_at ? new Date(lic.expires_at).toLocaleDateString() : 'Never'}
+                        </td>
+                        <td className="mono">
+                          {daysLeft === null ? (
+                            <span style={{ color: '#059669' }}>Unlimited</span>
+                          ) : isExpired ? (
+                            <span style={{ color: '#dc2626', fontWeight: 700 }}>Expired</span>
+                          ) : (
+                            <span style={{ color: daysLeft <= 14 ? '#d97706' : '#059669', fontWeight: 700 }}>
+                              {daysLeft} day(s)
+                            </span>
+                          )}
+                        </td>
+                        <td>
+                          <span className={`badge ${lic.status === 'active' && !isExpired ? 'badge-success' : 'badge-warning'}`}>
+                            {isExpired ? 'expired' : lic.status}
+                          </span>
+                        </td>
+                        <td style={{ textAlign: 'right' }}>
+                          <div style={{ display: 'inline-flex', gap: 6 }}>
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              onClick={() => {
+                                setDomInput(lic.domain);
+                                setDomClient(lic.client_name ?? '');
+                                setDomDays(lic.validity_days ? String(lic.validity_days) : '0');
+                              }}
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              onClick={async () => {
+                                const next = lic.status === 'active' ? 'suspended' : 'active';
+                                await setDomainLicenseStatus(lic.domain, next);
+                                setDomainLicenses((prev) =>
+                                  prev.map((x) => (x.domain === lic.domain ? { ...x, status: next } : x))
+                                );
+                              }}
+                            >
+                              {lic.status === 'active' ? 'Suspend' : 'Activate'}
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-danger-outline"
+                              title="Delete domain"
+                              onClick={async () => {
+                                await deleteDomainLicense(lic.domain);
+                                setDomainLicenses((prev) => prev.filter((x) => x.domain !== lic.domain));
+                              }}
+                            >
+                              <Trash2 size={12} />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

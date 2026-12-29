@@ -4,212 +4,176 @@ import { neon } from '@neondatabase/serverless';
 const NEON_URL = import.meta.env.VITE_NEON_DATABASE_URL as string | undefined;
 const sql = NEON_URL ? neon(NEON_URL) : null;
 
-const LICENSE_CODE_KEY = 'refine_license_code_v1';
-const DEVICE_ID_KEY = 'refine_device_id_v1';
-const DEFAULT_SEED_CODE = 'REFINE-2026-BETA-0001';
-
-export interface ActivationStatus {
-  activated: boolean;
-  code?: string;
-  clinicName?: string;
-  expiresAt?: string | null;
-  durationDays?: number | null;
-  reason?: string;
-}
-
-export interface LicenseRecord {
-  code: string;
-  clinic_name: string | null;
-  status: string;
-  max_devices: number;
-  activated_devices: string[];
-  duration_days: number | null;
-  activated_at: string | null;
+export interface DomainLicenseRecord {
+  domain: string;
+  client_name: string | null;
+  status: 'active' | 'suspended';
+  validity_days: number | null;
+  starts_at: string;
   expires_at: string | null;
+  notes: string | null;
   created_at: string;
 }
 
-function getDeviceId(): string {
-  let id = localStorage.getItem(DEVICE_ID_KEY);
-  if (!id) {
-    id = `dev-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-    localStorage.setItem(DEVICE_ID_KEY, id);
-  }
-  return id;
+export interface DomainLicenseStatus {
+  allowed: boolean;
+  domain: string;
+  reason?: 'expired' | 'unlicensed' | 'suspended';
+  expiresAt?: string | null;
+  clientName?: string | null;
 }
 
-async function ensureLicenseTable(): Promise<void> {
+export function getCurrentDomain(): string {
+  if (typeof window === 'undefined') return 'localhost';
+  return window.location.hostname.toLowerCase();
+}
+
+async function ensureDomainLicenseTable(): Promise<void> {
   if (!sql) return;
   await sql`
-    CREATE TABLE IF NOT EXISTS license_keys (
-      code TEXT PRIMARY KEY,
-      clinic_name TEXT,
+    CREATE TABLE IF NOT EXISTS domain_licenses (
+      domain TEXT PRIMARY KEY,
+      client_name TEXT,
       status TEXT NOT NULL DEFAULT 'active',
-      max_devices INT NOT NULL DEFAULT 2,
-      activated_devices JSONB NOT NULL DEFAULT '[]'::jsonb,
-      duration_days INT,
-      activated_at TIMESTAMPTZ,
+      validity_days INT,
+      starts_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       expires_at TIMESTAMPTZ,
+      notes TEXT,
       created_at TIMESTAMPTZ DEFAULT NOW()
     )
   `;
-  await sql`ALTER TABLE license_keys ADD COLUMN IF NOT EXISTS duration_days INT`;
-  await sql`ALTER TABLE license_keys ADD COLUMN IF NOT EXISTS activated_at TIMESTAMPTZ`;
+  // Ensure local dev domains and primary Hostinger domain are seeded if missing
   await sql`
-    INSERT INTO license_keys (code, clinic_name, status, max_devices, duration_days)
-    VALUES (${DEFAULT_SEED_CODE}, 'Refine Aesthetics', 'active', 5, 365)
-    ON CONFLICT (code) DO NOTHING
+    INSERT INTO domain_licenses (domain, client_name, status, validity_days, expires_at)
+    VALUES
+      ('localhost', 'Local Development', 'active', NULL, NULL),
+      ('127.0.0.1', 'Local Development', 'active', NULL, NULL),
+      ('vocal-lightpink-anteater-31.hostingersite.com', 'Refine Aesthetics', 'active', 360, NOW() + INTERVAL '360 days')
+    ON CONFLICT (domain) DO NOTHING
   `;
 }
 
-export async function checkActivation(): Promise<ActivationStatus> {
-  const savedCode = localStorage.getItem(LICENSE_CODE_KEY);
-  if (!savedCode) {
-    return { activated: false };
-  }
+export async function checkDomainLicense(): Promise<DomainLicenseStatus> {
+  const domain = getCurrentDomain();
 
   if (!sql) {
-    return { activated: savedCode === DEFAULT_SEED_CODE, code: savedCode };
+    return { allowed: true, domain };
   }
 
   try {
-    await ensureLicenseTable();
+    await ensureDomainLicenseTable();
     const rows = (await sql`
-      SELECT code, clinic_name, status, max_devices, activated_devices, duration_days, activated_at, expires_at
-      FROM license_keys
-      WHERE code = ${savedCode}
-    `) as LicenseRow[];
+      SELECT domain, client_name, status, validity_days, starts_at, expires_at, notes, created_at
+      FROM domain_licenses
+      WHERE LOWER(domain) = ${domain}
+    `) as DomainLicenseRecord[];
 
     const row = rows[0];
     if (!row) {
-      localStorage.removeItem(LICENSE_CODE_KEY);
-      return { activated: false, reason: 'License key not found.' };
+      return { allowed: false, domain, reason: 'unlicensed' };
     }
     if (row.status !== 'active') {
-      localStorage.removeItem(LICENSE_CODE_KEY);
-      return { activated: false, reason: 'This license key has been revoked.' };
-    }
-    if (row.expires_at && new Date(row.expires_at).getTime() < Date.now()) {
-      localStorage.removeItem(LICENSE_CODE_KEY);
-      return { activated: false, reason: 'This license key has expired.' };
-    }
-
-    return {
-      activated: true,
-      code: row.code,
-      clinicName: row.clinic_name ?? undefined,
-      expiresAt: row.expires_at,
-      durationDays: row.duration_days,
-    };
-  } catch {
-    return { activated: true, code: savedCode };
-  }
-}
-
-type LicenseRow = Omit<LicenseRecord, 'created_at'>;
-
-export async function activateLicenseCode(
-  rawCode: string
-): Promise<{ ok: boolean; error?: string }> {
-  const code = rawCode.trim().toUpperCase();
-  if (!code) {
-    return { ok: false, error: 'Please enter an activation code.' };
-  }
-
-  if (!sql) {
-    if (code === DEFAULT_SEED_CODE) {
-      localStorage.setItem(LICENSE_CODE_KEY, code);
-      return { ok: true };
-    }
-    return { ok: false, error: 'Invalid activation code.' };
-  }
-
-  try {
-    await ensureLicenseTable();
-    const rows = (await sql`
-      SELECT code, clinic_name, status, max_devices, activated_devices, duration_days, activated_at, expires_at
-      FROM license_keys
-      WHERE code = ${code}
-    `) as LicenseRow[];
-
-    const row = rows[0];
-    if (!row) {
-      return { ok: false, error: 'Invalid activation code.' };
-    }
-    if (row.status !== 'active') {
-      return { ok: false, error: 'This activation code has been revoked.' };
-    }
-    if (row.expires_at && new Date(row.expires_at).getTime() < Date.now()) {
-      return { ok: false, error: 'This activation code has expired.' };
-    }
-
-    const deviceId = getDeviceId();
-    const devices = Array.isArray(row.activated_devices) ? row.activated_devices : [];
-    const needsDeviceUpdate = !devices.includes(deviceId);
-    if (needsDeviceUpdate && devices.length >= row.max_devices) {
       return {
-        ok: false,
-        error: `Device limit reached (${row.max_devices} max devices for this key).`,
+        allowed: false,
+        domain,
+        reason: 'suspended',
+        clientName: row.client_name,
+        expiresAt: row.expires_at,
+      };
+    }
+    if (row.expires_at && new Date(row.expires_at).getTime() <= Date.now()) {
+      return {
+        allowed: false,
+        domain,
+        reason: 'expired',
+        clientName: row.client_name,
+        expiresAt: row.expires_at,
       };
     }
 
-    const updatedDevices = needsDeviceUpdate ? [...devices, deviceId] : devices;
-    const nowIso = new Date().toISOString();
-    const computedExpiresAt =
-      !row.activated_at && !row.expires_at && row.duration_days && row.duration_days > 0
-        ? new Date(Date.now() + row.duration_days * 86400000).toISOString()
-        : row.expires_at;
-
-    if (needsDeviceUpdate || !row.activated_at) {
-      await sql`
-        UPDATE license_keys
-        SET
-          activated_devices = ${JSON.stringify(updatedDevices)}::jsonb,
-          activated_at = COALESCE(activated_at, ${nowIso}::timestamptz),
-          expires_at = COALESCE(expires_at, ${computedExpiresAt}::timestamptz)
-        WHERE code = ${code}
-      `;
-    }
-
-    localStorage.setItem(LICENSE_CODE_KEY, code);
-    return { ok: true };
+    return {
+      allowed: true,
+      domain,
+      clientName: row.client_name,
+      expiresAt: row.expires_at,
+    };
   } catch {
-    return { ok: false, error: 'Could not reach license server. Check your internet connection.' };
+    // Allow access if Neon is temporarily unreachable
+    return { allowed: true, domain };
   }
 }
 
-export async function listLicenses(): Promise<LicenseRecord[]> {
+export async function listDomainLicenses(): Promise<DomainLicenseRecord[]> {
   if (!sql) return [];
-  await ensureLicenseTable();
+  await ensureDomainLicenseTable();
   return (await sql`
-    SELECT code, clinic_name, status, max_devices, activated_devices, duration_days, activated_at, expires_at, created_at
-    FROM license_keys
+    SELECT domain, client_name, status, validity_days, starts_at, expires_at, notes, created_at
+    FROM domain_licenses
     ORDER BY created_at DESC
-  `) as LicenseRecord[];
+  `) as DomainLicenseRecord[];
 }
 
-export async function createLicense(input: {
-  clinicName: string;
-  durationDays: number | null;
-  maxDevices: number;
-}): Promise<LicenseRecord | null> {
+export async function upsertDomainLicense(input: {
+  domain: string;
+  clientName?: string;
+  validityDays: number | null;
+  status?: 'active' | 'suspended';
+  notes?: string;
+}): Promise<DomainLicenseRecord | null> {
   if (!sql) return null;
-  await ensureLicenseTable();
-  const rand = () => Math.random().toString(36).slice(2, 6).toUpperCase();
-  const code = `REFINE-${rand()}-${rand()}-${rand()}`;
+  await ensureDomainLicenseTable();
+  const cleanDomain = input.domain
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//, '')
+    .split('/')[0]
+    .split(':')[0];
+  if (!cleanDomain) return null;
+
+  const days = input.validityDays && input.validityDays > 0 ? Math.round(input.validityDays) : null;
+  const startsAt = new Date().toISOString();
+  const expiresAt = days ? new Date(Date.now() + days * 86400000).toISOString() : null;
+  const status = input.status ?? 'active';
+
   const rows = (await sql`
-    INSERT INTO license_keys (code, clinic_name, status, max_devices, duration_days)
-    VALUES (${code}, ${input.clinicName.trim() || 'Clinic'}, 'active', ${Math.max(1, input.maxDevices)}, ${input.durationDays && input.durationDays > 0 ? input.durationDays : null})
-    RETURNING code, clinic_name, status, max_devices, activated_devices, duration_days, activated_at, expires_at, created_at
-  `) as LicenseRecord[];
+    INSERT INTO domain_licenses (domain, client_name, status, validity_days, starts_at, expires_at, notes)
+    VALUES (
+      ${cleanDomain},
+      ${input.clientName?.trim() || null},
+      ${status},
+      ${days},
+      ${startsAt}::timestamptz,
+      ${expiresAt}::timestamptz,
+      ${input.notes?.trim() || null}
+    )
+    ON CONFLICT (domain) DO UPDATE SET
+      client_name = EXCLUDED.client_name,
+      status = EXCLUDED.status,
+      validity_days = EXCLUDED.validity_days,
+      starts_at = EXCLUDED.starts_at,
+      expires_at = EXCLUDED.expires_at,
+      notes = EXCLUDED.notes
+    RETURNING domain, client_name, status, validity_days, starts_at, expires_at, notes, created_at
+  `) as DomainLicenseRecord[];
   return rows[0] ?? null;
 }
 
-export async function toggleLicenseStatus(code: string, nextStatus: 'active' | 'revoked'): Promise<void> {
+export async function setDomainLicenseStatus(
+  domain: string,
+  status: 'active' | 'suspended'
+): Promise<void> {
   if (!sql) return;
   await sql`
-    UPDATE license_keys
-    SET status = ${nextStatus}
-    WHERE code = ${code}
+    UPDATE domain_licenses
+    SET status = ${status}
+    WHERE LOWER(domain) = ${domain.toLowerCase()}
+  `;
+}
+
+export async function deleteDomainLicense(domain: string): Promise<void> {
+  if (!sql) return;
+  await sql`
+    DELETE FROM domain_licenses
+    WHERE LOWER(domain) = ${domain.toLowerCase()}
   `;
 }
