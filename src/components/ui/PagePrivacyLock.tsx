@@ -6,8 +6,9 @@ import { Modal } from './Modal';
 
 const UNHIDE_PASSWORD = 'unhide';
 
-export function usePagePrivacyLock(storageKey: string) {
+export function usePagePrivacyLock(storageKey: string, persist = true) {
   const [hidden, setHidden] = useState<boolean>(() => {
+    if (!persist) return true;
     try {
       return localStorage.getItem(storageKey) !== '0';
     } catch {
@@ -20,10 +21,12 @@ export function usePagePrivacyLock(storageKey: string) {
 
   const lock = () => {
     setHidden(true);
-    try {
-      localStorage.setItem(storageKey, '1');
-    } catch {
-      // Ignore storage errors
+    if (persist) {
+      try {
+        localStorage.setItem(storageKey, '1');
+      } catch {
+        // Ignore storage errors
+      }
     }
   };
 
@@ -43,10 +46,12 @@ export function usePagePrivacyLock(storageKey: string) {
     e.preventDefault();
     if (password === UNHIDE_PASSWORD) {
       setHidden(false);
-      try {
-        localStorage.setItem(storageKey, '0');
-      } catch {
-        // Ignore storage errors
+      if (persist) {
+        try {
+          localStorage.setItem(storageKey, '0');
+        } catch {
+          // Ignore storage errors
+        }
       }
       closeUnhideModal();
     } else {
@@ -70,6 +75,54 @@ export function usePagePrivacyLock(storageKey: string) {
 interface PagePrivacyHiddenViewProps {
   title: string;
   lockState: ReturnType<typeof usePagePrivacyLock>;
+}
+
+export function UnhidePasswordModal({
+  lockState,
+  formId = 'page-unhide-form',
+}: {
+  lockState: ReturnType<typeof usePagePrivacyLock>;
+  formId?: string;
+}) {
+  const { t } = useLanguage();
+  return (
+    <Modal
+      open={lockState.modalOpen}
+      onClose={lockState.closeUnhideModal}
+      title={t('Enter Password to Unhide')}
+      size="sm"
+      footer={
+        <>
+          <button type="button" className="btn" onClick={lockState.closeUnhideModal}>
+            {t('Cancel')}
+          </button>
+          <button type="submit" form={formId} className="btn btn-blue">
+            <Lock size={14} />
+            {t('Unhide')}
+          </button>
+        </>
+      }
+    >
+      <form id={formId} onSubmit={lockState.submitUnhide} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div className="form-group">
+          <label>{t('Password')}</label>
+          <input
+            type="password"
+            className="input"
+            autoFocus
+            placeholder={t('Enter password...')}
+            value={lockState.password}
+            onChange={(e) => lockState.setPassword(e.target.value)}
+          />
+        </div>
+        {lockState.error && (
+          <div style={{ color: '#dc2626', fontSize: 12.5, fontWeight: 600 }}>
+            {t(lockState.error)}
+          </div>
+        )}
+      </form>
+    </Modal>
+  );
 }
 
 export function PagePrivacyHiddenView({ title, lockState }: PagePrivacyHiddenViewProps) {
@@ -121,42 +174,7 @@ export function PagePrivacyHiddenView({ title, lockState }: PagePrivacyHiddenVie
         </div>
       </div>
 
-      <Modal
-        open={lockState.modalOpen}
-        onClose={lockState.closeUnhideModal}
-        title={t('Enter Password to Unhide')}
-        size="sm"
-        footer={
-          <>
-            <button type="button" className="btn" onClick={lockState.closeUnhideModal}>
-              {t('Cancel')}
-            </button>
-            <button type="submit" form="page-unhide-form" className="btn btn-blue">
-              <Lock size={14} />
-              {t('Unhide')}
-            </button>
-          </>
-        }
-      >
-        <form id="page-unhide-form" onSubmit={lockState.submitUnhide} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div className="form-group">
-            <label>{t('Password')}</label>
-            <input
-              type="password"
-              className="input"
-              autoFocus
-              placeholder={t('Enter password...')}
-              value={lockState.password}
-              onChange={(e) => lockState.setPassword(e.target.value)}
-            />
-          </div>
-          {lockState.error && (
-            <div style={{ color: '#dc2626', fontSize: 12.5, fontWeight: 600 }}>
-              {t(lockState.error)}
-            </div>
-          )}
-        </form>
-      </Modal>
+      <UnhidePasswordModal lockState={lockState} />
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import {
   Download,
   Eye,
+  EyeOff,
   Globe,
   Paintbrush,
   Save,
@@ -11,6 +12,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { InvoiceDocument } from '../components/invoice/InvoiceDocument';
 import { Modal } from '../components/ui/Modal';
+import { UnhidePasswordModal, usePagePrivacyLock } from '../components/ui/PagePrivacyLock';
 import { useLanguage } from '../context/LanguageContext';
 import { services } from '../services';
 import {
@@ -49,6 +51,7 @@ export function SettingsPage() {
   const [domInput, setDomInput] = useState('');
   const [domClient, setDomClient] = useState('');
   const [domDays, setDomDays] = useState('360');
+  const licenseLock = usePagePrivacyLock('refine_privacy_hide_domain_license', false);
   const [toast, setToast] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
@@ -929,11 +932,25 @@ export function SettingsPage() {
               <Globe size={16} />
               <h3 className="card-title">{t('Domain License Manager')}</h3>
             </div>
-            <p className="card-subtitle">
-              {t('Authorize specific domains and set license validity in days (e.g. 360 days, or 0 for lifetime). Current domain:')} <strong className="mono">{getCurrentDomain()}</strong>
-            </p>
+            {!licenseLock.hidden && (
+              <p className="card-subtitle">
+                {t('Authorize specific domains and set license validity in days (e.g. 360 days, or 0 for lifetime). Current domain:')} <strong className="mono">{getCurrentDomain()}</strong>
+              </p>
+            )}
           </div>
+          {licenseLock.hidden ? (
+            <button type="button" className="btn btn-blue btn-sm" onClick={licenseLock.openUnhideModal}>
+              <Eye size={14} />
+              {t('Unhide')}
+            </button>
+          ) : (
+            <button type="button" className="btn btn-sm" onClick={licenseLock.lock}>
+              <EyeOff size={14} />
+              {t('Hide')}
+            </button>
+          )}
         </div>
+        {!licenseLock.hidden && (
         <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 150px auto', gap: 10, alignItems: 'end' }}>
             <div className="form-group">
@@ -1085,7 +1102,10 @@ export function SettingsPage() {
             </div>
           )}
         </div>
+        )}
       </div>
+
+      <UnhidePasswordModal lockState={licenseLock} formId="license-unhide-form" />
     </div>
   );
 }
