@@ -9,9 +9,9 @@ const UNHIDE_PASSWORD = 'unhide';
 export function usePagePrivacyLock(storageKey: string) {
   const [hidden, setHidden] = useState<boolean>(() => {
     try {
-      return localStorage.getItem(storageKey) === '1';
+      return localStorage.getItem(storageKey) !== '0';
     } catch {
-      return false;
+      return true;
     }
   });
   const [modalOpen, setModalOpen] = useState(false);
@@ -44,7 +44,7 @@ export function usePagePrivacyLock(storageKey: string) {
     if (password === UNHIDE_PASSWORD) {
       setHidden(false);
       try {
-        localStorage.removeItem(storageKey);
+        localStorage.setItem(storageKey, '0');
       } catch {
         // Ignore storage errors
       }

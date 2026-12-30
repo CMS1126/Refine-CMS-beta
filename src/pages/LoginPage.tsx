@@ -61,7 +61,6 @@ export function LoginPage() {
             <span className="login-brand-mark">R</span>
             <Sparkles size={14} className="login-brand-sparkle" />
           </div>
-          <h1 className="login-title">Refine Aesthetics</h1>
           <p className="login-subtitle">{t('Clinic Management System · Staff Sign In')}</p>
         </div>
 
@@ -110,11 +109,6 @@ export function LoginPage() {
             {t('Sign In to Dashboard')}
           </button>
         </form>
-
-        <div className="login-footer">
-          <div>Refine Aesthetics Management System v1.3</div>
-          <div>Designed by Krupeth.com</div>
-        </div>
       </div>
     </div>
   );
