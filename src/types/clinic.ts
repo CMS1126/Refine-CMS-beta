@@ -327,10 +327,12 @@ export interface InventoryItem {
   id: string;
   sku: string;
   name: string;
+  brandName?: string;
   category?: string;
   subcategory?: string;
   packageSize?: string;
   unit: string;
+  packUnit?: string;
   unitsPerBox?: number;
   stockQty: number;
   reorderLevel: number;
@@ -339,6 +341,7 @@ export interface InventoryItem {
   supplier?: string;
   supplierContact?: string;
   expiryDate?: string; // YYYY-MM-DD
+  imageDataUrl?: string;
   discount?: ServiceDiscount;
   seasonalDiscountPercent?: number;
   seasonalDiscountStart?: string;

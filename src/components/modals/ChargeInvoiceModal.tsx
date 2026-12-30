@@ -362,7 +362,11 @@ export function ChargeInvoiceModal({
     return inventory.filter((i) => {
       if (posCat && i.category !== posCat) return false;
       if (!q) return true;
-      return i.name.toLowerCase().includes(q) || i.sku.toLowerCase().includes(q);
+      return (
+        i.name.toLowerCase().includes(q) ||
+        (i.brandName ?? '').toLowerCase().includes(q) ||
+        i.sku.toLowerCase().includes(q)
+      );
     });
   }, [inventory, posSearch, posCat]);
 
@@ -428,7 +432,7 @@ export function ChargeInvoiceModal({
         {
           uid: `pos-${Date.now()}-${Math.random()}`,
           serviceId: item.id,
-          description: item.name,
+          description: item.brandName?.trim() || item.name,
           category: 'product',
           commType: '%',
           commValue: 0,
@@ -1223,7 +1227,14 @@ export function ChargeInvoiceModal({
                     )}
                   </div>
                 </div>
-                <div style={{ fontWeight: 700, fontSize: 13 }}>{item.name}</div>
+                <div style={{ fontWeight: 700, fontSize: 13 }}>
+                  {item.brandName?.trim() || item.name}
+                </div>
+                {item.brandName?.trim() && item.brandName.trim() !== item.name && (
+                  <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: -3 }}>
+                    {item.name}
+                  </div>
+                )}
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 'auto' }}>
                   <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
                     Stock: {item.stockQty}

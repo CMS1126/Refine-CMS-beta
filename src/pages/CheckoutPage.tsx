@@ -68,6 +68,8 @@ export function CheckoutPage() {
   const [receiptTx, setReceiptTx] = useState<PosTransaction | null>(null);
   const [receiptPatientPhone, setReceiptPatientPhone] = useState<string | undefined>(undefined);
   const [receiptPatientCode, setReceiptPatientCode] = useState<string | undefined>(undefined);
+  const [selectedPatientPhone, setSelectedPatientPhone] = useState<string | undefined>(undefined);
+  const [selectedPatientCode, setSelectedPatientCode] = useState<string | undefined>(undefined);
   const invoiceExportRef = useRef<HTMLDivElement | null>(null);
 
   const showToast = (msg: string) => {
@@ -137,6 +139,23 @@ export function CheckoutPage() {
     const found = visibleInvoices.find((inv) => inv.id === selectedId);
     return found ?? visibleInvoices[0] ?? null;
   }, [visibleInvoices, selectedId]);
+
+  useEffect(() => {
+    if (selectedInvoice?.patientId) {
+      let cancelled = false;
+      void services.patients.getDetailBundle(selectedInvoice.patientId).then((bundle) => {
+        if (!cancelled) {
+          setSelectedPatientPhone(bundle?.patient.phone);
+          setSelectedPatientCode(bundle?.patient.code);
+        }
+      });
+      return () => {
+        cancelled = true;
+      };
+    }
+    setSelectedPatientPhone(undefined);
+    setSelectedPatientCode(undefined);
+  }, [selectedInvoice?.patientId]);
 
   const targetCollectUsd = useMemo(() => {
     if (!selectedInvoice) return 0;
@@ -306,19 +325,22 @@ export function CheckoutPage() {
         </div>
       </div>
 
-      {/* Main Split View */}
-      <div className="pos-layout" style={{ gridTemplateColumns: 'minmax(300px, 0.95fr) minmax(380px, 1.35fr)' }}>
-        {/* Left: Saved Invoices Queue */}
+      {/* Main 3-Part View */}
+      <div className="pos-layout checkout-layout">
+        {/* 1. Saved Invoices Queue */}
         <section className="card">
-          <div className="card-header">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Receipt size={18} style={{ color: 'var(--action-blue)' }} />
-              <h2 className="card-title" style={{ fontSize: 16 }}>
+          <div className="card-header" style={{ padding: '12px 14px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+              <Receipt size={16} style={{ color: 'var(--action-blue)' }} />
+              <h2 className="card-title" style={{ fontSize: 14.5 }}>
                 {queueTab === 'pending' ? t('Saved Invoices Queue') : t('Completed Today')}
               </h2>
             </div>
-            <div className="search-box" style={{ maxWidth: 210 }}>
-              <Search size={14} />
+          </div>
+
+          <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '10px 12px' }}>
+            <div className="search-box" style={{ width: '100%' }}>
+              <Search size={13} />
               <input
                 className="search-input"
                 placeholder={t('Search invoice # or patient…')}
@@ -326,16 +348,14 @@ export function CheckoutPage() {
                 onChange={(e) => setSearch(e.target.value)}
               />
             </div>
-          </div>
 
-          <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             {visibleInvoices.length === 0 ? (
               <div
                 style={{
                   textAlign: 'center',
-                  padding: '44px 16px',
+                  padding: '32px 10px',
                   color: 'var(--text-muted)',
-                  fontSize: 14,
+                  fontSize: 13,
                 }}
               >
                 {queueTab === 'pending'
@@ -358,8 +378,8 @@ export function CheckoutPage() {
                     onClick={() => setSelectedId(inv.id)}
                     className="catalog-item-btn"
                     style={{
-                      padding: 14,
-                      borderRadius: 12,
+                      padding: '10px 11px',
+                      borderRadius: 10,
                       borderColor: isSelected ? 'var(--action-blue)' : undefined,
                       backgroundColor: isSelected ? 'rgba(37, 99, 235, 0.08)' : undefined,
                       boxShadow: isSelected ? '0 0 0 1px var(--action-blue)' : undefined,
@@ -370,11 +390,11 @@ export function CheckoutPage() {
                         display: 'flex',
                         justifyContent: 'space-between',
                         alignItems: 'center',
-                        gap: 8,
+                        gap: 6,
                         width: '100%',
                       }}
                     >
-                      <span className="mono" style={{ fontWeight: 700, fontSize: 13 }}>
+                      <span className="mono" style={{ fontWeight: 700, fontSize: 11.5 }}>
                         {inv.receiptNumber}
                       </span>
                       <span
@@ -387,13 +407,14 @@ export function CheckoutPage() {
                             ? 'badge-rose'
                             : 'badge-warning'
                         }`}
+                        style={{ fontSize: 10, padding: '2px 6px' }}
                       >
                         {inv.balanceDueUsd <= 0
                           ? 'PAID'
                           : hasPartialPlan
                           ? 'PARTIAL PLAN'
                           : isUnpaid
-                          ? 'SAVED / UNPAID'
+                          ? 'UNPAID'
                           : 'PARTIAL'}
                       </span>
                     </div>
@@ -403,19 +424,29 @@ export function CheckoutPage() {
                         display: 'flex',
                         justifyContent: 'space-between',
                         alignItems: 'baseline',
-                        gap: 8,
+                        gap: 6,
                         width: '100%',
                         marginTop: 2,
                       }}
                     >
-                      <span style={{ fontSize: 15.5, fontWeight: 700, color: 'var(--text-primary)' }}>
+                      <span
+                        style={{
+                          fontSize: 13.5,
+                          fontWeight: 700,
+                          color: 'var(--text-primary)',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
                         {inv.patientName}
                       </span>
                       <span
                         className="mono"
                         style={{
                           fontWeight: 800,
-                          fontSize: 16,
+                          fontSize: 14,
+                          flexShrink: 0,
                           color: inv.balanceDueUsd > 0 ? '#dc2626' : 'var(--accent)',
                         }}
                       >
@@ -427,15 +458,14 @@ export function CheckoutPage() {
 
                     <div
                       className="catalog-item-meta"
-                      style={{ color: 'var(--text-muted)', width: '100%', fontSize: 12.5 }}
+                      style={{ color: 'var(--text-muted)', width: '100%', fontSize: 11.5 }}
                     >
                       <span className="mono">
                         {formatDateDdMmYyyy(inv.createdAt.slice(0, 10))}
                         {inv.invoiceTime ? ` · ${inv.invoiceTime}` : ''}
                       </span>
                       <span>
-                        {inv.items.length} item{inv.items.length === 1 ? '' : 's'} · Total{' '}
-                        <span className="mono">{formatCurrency(inv.totalUsd, currency)}</span>
+                        {inv.items.length} item{inv.items.length === 1 ? '' : 's'}
                       </span>
                     </div>
                   </button>
@@ -445,15 +475,15 @@ export function CheckoutPage() {
           </div>
         </section>
 
-        {/* Right: Active Checkout Terminal */}
+        {/* 2. Invoice Display Only */}
         <section className="card">
-          <div className="card-header">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <CreditCard size={18} style={{ color: 'var(--action-blue)' }} />
-              <h2 className="card-title" style={{ fontSize: 16 }}>{t('Checkout Terminal')}</h2>
+          <div className="card-header" style={{ padding: '12px 14px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+              <Receipt size={16} style={{ color: 'var(--action-blue)' }} />
+              <h2 className="card-title" style={{ fontSize: 14.5 }}>{t('Invoice')}</h2>
             </div>
             {selectedInvoice && (
-              <span className="badge badge-neutral mono" style={{ fontSize: 12.5 }}>
+              <span className="badge badge-neutral mono" style={{ fontSize: 12 }}>
                 {selectedInvoice.receiptNumber}
               </span>
             )}
@@ -464,153 +494,67 @@ export function CheckoutPage() {
               className="card-body"
               style={{ textAlign: 'center', padding: '52px 16px', color: 'var(--text-muted)', fontSize: 14 }}
             >
+              {t('Select a saved invoice from the queue to view invoice.')}
+            </div>
+          ) : (
+            <div className="card-body" style={{ padding: 12 }}>
+              <div
+                className={receiptTx ? 'no-print' : undefined}
+                style={{
+                  borderRadius: 8,
+                  border: '1px solid var(--border-color)',
+                  background: '#ffffff',
+                  overflowX: 'auto',
+                }}
+              >
+                <InvoiceDocument
+                  settings={clinicSettings}
+                  tx={selectedInvoice}
+                  currency={currency}
+                  patientPhone={selectedPatientPhone}
+                  patientCode={selectedPatientCode}
+                />
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* 3. Checkout Terminal (Money Receiving & Checkout Only) */}
+        <section className="card">
+          <div className="card-header" style={{ padding: '12px 14px', gap: 8, flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+              <CreditCard size={16} style={{ color: 'var(--action-blue)' }} />
+              <h2 className="card-title" style={{ fontSize: 14.5 }}>{t('Checkout Terminal')}</h2>
+            </div>
+            <div className="segmented" style={{ marginLeft: 'auto' }}>
+              <button
+                type="button"
+                className={`segmented-btn ${currency === 'USD' ? 'active' : ''}`}
+                style={{ padding: '4px 8px', fontSize: 11.5 }}
+                onClick={() => setCurrency('USD')}
+              >
+                USD ($)
+              </button>
+              <button
+                type="button"
+                className={`segmented-btn ${currency === 'KHR' ? 'active' : ''}`}
+                style={{ padding: '4px 8px', fontSize: 11.5 }}
+                onClick={() => setCurrency('KHR')}
+              >
+                KHR (៛)
+              </button>
+            </div>
+          </div>
+
+          {!selectedInvoice ? (
+            <div
+              className="card-body"
+              style={{ textAlign: 'center', padding: '52px 16px', color: 'var(--text-muted)', fontSize: 14 }}
+            >
               {t('Select a saved invoice from the queue to process checkout.')}
             </div>
           ) : (
-            <div className="card-body cart-panel" style={{ gap: 16 }}>
-              {/* Patient + Amount to Collect Hero Card */}
-              <div
-                style={{
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  gap: 12,
-                  padding: '14px 16px',
-                  borderRadius: 14,
-                  background:
-                    selectedInvoice.balanceDueUsd > 0
-                      ? 'linear-gradient(135deg, rgba(37, 99, 235, 0.12), rgba(37, 99, 235, 0.04))'
-                      : 'rgba(16, 185, 129, 0.1)',
-                  border:
-                    selectedInvoice.balanceDueUsd > 0
-                      ? '1px solid rgba(37, 99, 235, 0.35)'
-                      : '1px solid rgba(16, 185, 129, 0.35)',
-                }}
-              >
-                <div>
-                  <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text-muted)', letterSpacing: '0.05em' }}>
-                    PATIENT
-                  </div>
-                  <div style={{ fontSize: 18, fontWeight: 800, marginTop: 2 }}>
-                    {selectedInvoice.patientName}
-                  </div>
-                  <div className="mono" style={{ fontSize: 12.5, color: 'var(--text-muted)', marginTop: 2 }}>
-                    {formatDateDdMmYyyy(selectedInvoice.createdAt.slice(0, 10))}
-                    {selectedInvoice.invoiceTime ? ` · ${selectedInvoice.invoiceTime}` : ''}
-                  </div>
-                </div>
-
-                <div style={{ textAlign: 'right' }}>
-                  <div
-                    style={{
-                      fontSize: 11.5,
-                      fontWeight: 800,
-                      letterSpacing: '0.05em',
-                      color: selectedInvoice.balanceDueUsd > 0 ? '#2563eb' : '#059669',
-                    }}
-                  >
-                    {selectedInvoice.balanceDueUsd <= 0
-                      ? t('PAID IN FULL')
-                      : selectedInvoice.requestedPartialUsd &&
-                        selectedInvoice.requestedPartialUsd > 0
-                      ? t('PARTIAL PAYMENT TO RECEIVE')
-                      : t('AMOUNT TO COLLECT')}
-                  </div>
-                  <div
-                    className="mono"
-                    style={{
-                      fontSize: 28,
-                      fontWeight: 800,
-                      lineHeight: 1.15,
-                      color: selectedInvoice.balanceDueUsd > 0 ? '#1d4ed8' : '#059669',
-                    }}
-                  >
-                    {currency === 'KHR'
-                      ? formatKhr(
-                          (selectedInvoice.balanceDueUsd > 0
-                            ? targetCollectUsd
-                            : selectedInvoice.totalUsd) * DEFAULT_KHR_RATE
-                        )
-                      : formatUsd(
-                          selectedInvoice.balanceDueUsd > 0 ? targetCollectUsd : selectedInvoice.totalUsd
-                        )}
-                  </div>
-                </div>
-              </div>
-
-              {/* Line Items Table */}
-              <div
-                className="table-wrap"
-                style={{ border: '1px solid var(--border-color)', borderRadius: 12 }}
-              >
-                <table className="table">
-                  <thead>
-                    <tr>
-                      <th style={{ fontSize: 12 }}>{t('Service / Item')}</th>
-                      <th style={{ textAlign: 'center', fontSize: 12 }}>{t('Qty')}</th>
-                      <th style={{ textAlign: 'right', fontSize: 12 }}>{t('Amount')}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {selectedInvoice.items.map((item, idx) => {
-                      const lineTotal = Math.max(
-                        0,
-                        item.unitPriceUsd * item.quantity - (item.itemDiscountUsd ?? 0)
-                      );
-                      return (
-                        <tr key={`${item.serviceId}-${idx}`}>
-                          <td style={{ fontSize: 13.5 }}>
-                            <div style={{ fontWeight: 600 }}>{item.name}</div>
-                            {item.note && (
-                              <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                                {item.note}
-                              </div>
-                            )}
-                          </td>
-                          <td className="mono" style={{ textAlign: 'center', fontSize: 13.5 }}>
-                            {item.quantity}
-                          </td>
-                          <td className="mono" style={{ textAlign: 'right', fontWeight: 700, fontSize: 13.5 }}>
-                            {formatCurrency(lineTotal, currency)}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Totals Summary */}
-              <div className="totals-box" style={{ fontSize: 13.5, gap: 6 }}>
-                <div className="total-line">
-                  <span>{t('Invoice Total')}</span>
-                  <span className="mono" style={{ fontWeight: 600 }}>
-                    {currency === 'KHR'
-                      ? formatKhr(selectedInvoice.totalUsd * DEFAULT_KHR_RATE)
-                      : formatUsd(selectedInvoice.totalUsd)}
-                  </span>
-                </div>
-                {selectedInvoice.paidUsd > 0 && (
-                  <div className="total-line">
-                    <span>{t('Already Paid')}</span>
-                    <span className="mono" style={{ color: '#059669', fontWeight: 600 }}>
-                      -{currency === 'KHR'
-                        ? formatKhr(selectedInvoice.paidUsd * DEFAULT_KHR_RATE)
-                        : formatUsd(selectedInvoice.paidUsd)}
-                    </span>
-                  </div>
-                )}
-                <div className="total-line">
-                  <span>{t('Full Balance Due')}</span>
-                  <span className="mono" style={{ fontWeight: 700 }}>
-                    {currency === 'KHR'
-                      ? formatKhr(selectedInvoice.balanceDueUsd * DEFAULT_KHR_RATE)
-                      : formatUsd(selectedInvoice.balanceDueUsd)}
-                  </span>
-                </div>
-              </div>
-
+            <div className="card-body cart-panel" style={{ gap: 14, padding: 14 }}>
               {/* Mixed Currency Payment Splits (USD & KHR) */}
               {selectedInvoice.balanceDueUsd > 0 ? (
                 <>
@@ -628,7 +572,7 @@ export function CheckoutPage() {
                         <Banknote size={15} />
                         {t('Money Received (USD & KHR Mixed)')}
                       </label>
-                      <div style={{ display: 'flex', gap: 6 }}>
+                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                         <button
                           type="button"
                           className="btn btn-sm"
@@ -675,7 +619,7 @@ export function CheckoutPage() {
                           }}
                         >
                           <Plus size={12} />
-                          {t('Add Split (USD / KHR)')}
+                          {t('Add Split')}
                         </button>
                       </div>
                     </div>
@@ -687,8 +631,8 @@ export function CheckoutPage() {
                           key={idx}
                           style={{
                             display: 'grid',
-                            gridTemplateColumns: '1.2fr 88px 1.2fr auto',
-                            gap: 8,
+                            gridTemplateColumns: 'minmax(0, 1fr) 82px minmax(0, 0.9fr) auto',
+                            gap: 6,
                             alignItems: 'center',
                           }}
                         >

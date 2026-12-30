@@ -1,15 +1,18 @@
 import {
   AlertTriangle,
   ArrowLeft,
+  Copy,
   DollarSign,
   Download,
+  EyeOff,
+  ImagePlus,
   Package,
   Pen,
   Phone,
   Plus,
-  RefreshCw,
   Search,
   Trash2,
+  Upload,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
@@ -17,10 +20,12 @@ import { useNavigate, useParams } from 'react-router-dom';
 import * as XLSX from 'xlsx';
 import { DatePicker } from '../components/ui/DatePicker';
 import { Modal } from '../components/ui/Modal';
+import { PagePrivacyHiddenView, usePagePrivacyLock } from '../components/ui/PagePrivacyLock';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { services } from '../services';
 import type { InventoryItem, StockUsageLog } from '../types/clinic';
+import { parseSpreadsheetFile, pickField } from '../utils/excelImport';
 import { formatDateDdMmYyyy, formatUsd, getTodayIso } from '../utils/format';
 
 type MgmtTab = 'overview' | 'usage' | 'alerts';
@@ -28,6 +33,7 @@ type MgmtTab = 'overview' | 'usage' | 'alerts';
 export function InventoryManagementPage() {
   const { user } = useAuth();
   const { t } = useLanguage();
+  const privacyLock = usePagePrivacyLock('refine_privacy_hide_inventory');
   const { id: detailProductId } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [tab, setTab] = useState<MgmtTab>('overview');
@@ -65,10 +71,12 @@ export function InventoryManagementPage() {
   const [showAddModal, setShowAddModal] = useState(false);
   const [addSku, setAddSku] = useState('');
   const [addName, setAddName] = useState('');
+  const [addBrandName, setAddBrandName] = useState('');
   const [addCategory, setAddCategory] = useState('');
   const [addSubcategory, setAddSubcategory] = useState('');
   const [addSize, setAddSize] = useState('');
   const [addUnit, setAddUnit] = useState('unit');
+  const [addPackUnit, setAddPackUnit] = useState('Box');
   const [addUnitsPerBox, setAddUnitsPerBox] = useState('');
   const [addStockQty, setAddStockQty] = useState('0');
   const [addBatch, setAddBatch] = useState('');
@@ -78,15 +86,18 @@ export function InventoryManagementPage() {
   const [addSupplier, setAddSupplier] = useState('');
   const [addSupplierContact, setAddSupplierContact] = useState('');
   const [addExpiry, setAddExpiry] = useState('');
+  const [addImageDataUrl, setAddImageDataUrl] = useState('');
 
   // Edit Product Modal
   const [editItem, setEditItem] = useState<InventoryItem | null>(null);
   const [edSku, setEdSku] = useState('');
   const [edName, setEdName] = useState('');
+  const [edBrandName, setEdBrandName] = useState('');
   const [edCategory, setEdCategory] = useState('');
   const [edSubcategory, setEdSubcategory] = useState('');
   const [edSize, setEdSize] = useState('');
   const [edUnit, setEdUnit] = useState('unit');
+  const [edPackUnit, setEdPackUnit] = useState('Box');
   const [edUnitsPerBox, setEdUnitsPerBox] = useState('');
   const [edCost, setEdCost] = useState('0');
   const [edSell, setEdSell] = useState('0');
@@ -94,6 +105,8 @@ export function InventoryManagementPage() {
   const [edSupplier, setEdSupplier] = useState('');
   const [edSupplierContact, setEdSupplierContact] = useState('');
   const [edExpiry, setEdExpiry] = useState('');
+  const [edImageDataUrl, setEdImageDataUrl] = useState('');
+  const [previewProductImg, setPreviewProductImg] = useState<string | null>(null);
 
   const getUnitCostPerUsageUnit = (item: InventoryItem) => {
     const perBox = item.unitsPerBox && item.unitsPerBox > 1 ? item.unitsPerBox : 1;
@@ -102,10 +115,11 @@ export function InventoryManagementPage() {
 
   const formatStockDisplay = (item: InventoryItem) => {
     const unitLabel = item.unit || 'unit';
+    const packLabel = item.packUnit?.trim() || 'Box';
     if (item.unitsPerBox && item.unitsPerBox > 1) {
       const boxes = Math.floor(item.stockQty / item.unitsPerBox);
       const rem = item.stockQty % item.unitsPerBox;
-      const breakdown = rem > 0 ? `${boxes} Box + ${rem} ${unitLabel}` : `${boxes} Box`;
+      const breakdown = rem > 0 ? `${boxes} ${packLabel} + ${rem} ${unitLabel}` : `${boxes} ${packLabel}`;
       return `${item.stockQty} ${unitLabel} (${breakdown})`;
     }
     return unitLabel !== 'unit' ? `${item.stockQty} ${unitLabel}` : String(item.stockQty);
@@ -159,6 +173,7 @@ export function InventoryManagementPage() {
       if (!q) return true;
       return (
         item.name.toLowerCase().includes(q) ||
+        (item.brandName ?? '').toLowerCase().includes(q) ||
         item.sku.toLowerCase().includes(q) ||
         (item.category ?? '').toLowerCase().includes(q) ||
         (item.subcategory ?? '').toLowerCase().includes(q) ||
@@ -208,9 +223,10 @@ export function InventoryManagementPage() {
     const perBox = restockItem.unitsPerBox && restockItem.unitsPerBox > 1 ? restockItem.unitsPerBox : 1;
     const qty = restockBy === 'boxes' ? rawQty * perBox : rawQty;
     const unitLabel = restockItem.unit || 'unit';
+    const packLabel = restockItem.packUnit?.trim() || 'Box';
     const defaultNote =
       restockBy === 'boxes' && perBox > 1
-        ? `Restocked ${rawQty} Box (${qty} ${unitLabel}) on ${formatDateDdMmYyyy(getTodayIso())}`
+        ? `Restocked ${rawQty} ${packLabel} (${qty} ${unitLabel}) on ${formatDateDdMmYyyy(getTodayIso())}`
         : `Restocked on ${formatDateDdMmYyyy(getTodayIso())}`;
     const parsedCost = restockCost.trim() !== '' ? Math.max(0, Number(restockCost) || 0) : undefined;
     await services.inventory.stockIn(
@@ -237,10 +253,12 @@ export function InventoryManagementPage() {
     setEditItem(item);
     setEdSku(item.sku);
     setEdName(item.name);
+    setEdBrandName(item.brandName ?? '');
     setEdCategory(item.category ?? '');
     setEdSubcategory(item.subcategory ?? '');
     setEdSize(item.packageSize ?? '');
     setEdUnit(item.unit || 'unit');
+    setEdPackUnit(item.packUnit?.trim() || 'Box');
     setEdUnitsPerBox(item.unitsPerBox && item.unitsPerBox > 1 ? String(item.unitsPerBox) : '');
     setEdCost(String(item.unitCostUsd));
     setEdSell(String(item.retailPriceUsd ?? 0));
@@ -248,6 +266,7 @@ export function InventoryManagementPage() {
     setEdSupplier(item.supplier ?? '');
     setEdSupplierContact(item.supplierContact ?? '');
     setEdExpiry(item.expiryDate ?? '');
+    setEdImageDataUrl(item.imageDataUrl ?? '');
   };
 
   const handleSaveEdit = async (e: FormEvent) => {
@@ -257,10 +276,12 @@ export function InventoryManagementPage() {
     await services.inventory.updateItem(editItem.id, {
       sku: edSku.trim() || editItem.sku,
       name: edName.trim(),
+      brandName: edBrandName.trim() || undefined,
       category: edCategory.trim() || undefined,
       subcategory: edSubcategory.trim() || undefined,
       packageSize: edSize.trim() || undefined,
       unit: edUnit.trim() || 'unit',
+      packUnit: parsedPerBox > 1 ? edPackUnit.trim() || 'Box' : undefined,
       unitsPerBox: parsedPerBox > 1 ? parsedPerBox : undefined,
       unitCostUsd: Math.max(0, Number(edCost) || 0),
       retailPriceUsd: Math.max(0, Number(edSell) || 0),
@@ -268,6 +289,7 @@ export function InventoryManagementPage() {
       supplier: edSupplier.trim() || undefined,
       supplierContact: edSupplierContact.trim() || undefined,
       expiryDate: edExpiry || undefined,
+      imageDataUrl: edImageDataUrl || undefined,
     });
     const updatedName = edName.trim();
     setEditItem(null);
@@ -278,10 +300,12 @@ export function InventoryManagementPage() {
   const openAddModal = () => {
     setAddSku('');
     setAddName('');
+    setAddBrandName('');
     setAddCategory('');
     setAddSubcategory('');
     setAddSize('');
     setAddUnit('unit');
+    setAddPackUnit('Box');
     setAddUnitsPerBox('');
     setAddStockQty('0');
     setAddBatch('');
@@ -291,6 +315,7 @@ export function InventoryManagementPage() {
     setAddSupplier('');
     setAddSupplierContact('');
     setAddExpiry('');
+    setAddImageDataUrl('');
     setShowAddModal(true);
   };
 
@@ -301,10 +326,12 @@ export function InventoryManagementPage() {
     const created = await services.inventory.createItem({
       sku: addSku.trim() || `SKU-${Date.now().toString().slice(-5)}`,
       name: addName.trim(),
+      brandName: addBrandName.trim() || undefined,
       category: addCategory.trim() || undefined,
       subcategory: addSubcategory.trim() || undefined,
       packageSize: addSize.trim() || undefined,
       unit: addUnit.trim() || 'unit',
+      packUnit: parsedPerBox > 1 ? addPackUnit.trim() || 'Box' : undefined,
       unitsPerBox: parsedPerBox > 1 ? parsedPerBox : undefined,
       stockQty: Math.max(0, Number(addStockQty) || 0),
       reorderLevel: Math.max(0, Number(addReorder) || 0),
@@ -313,6 +340,7 @@ export function InventoryManagementPage() {
       supplier: addSupplier.trim() || undefined,
       supplierContact: addSupplierContact.trim() || undefined,
       expiryDate: addExpiry || undefined,
+      imageDataUrl: addImageDataUrl || undefined,
       batchNumber: addBatch.trim() || undefined,
     });
     setShowAddModal(false);
@@ -324,36 +352,56 @@ export function InventoryManagementPage() {
     const headers = [
       'SKU',
       'Product Name',
+      'Brand Name',
       'Category',
       'Subcategory',
-      'Size',
-      'Usage Unit',
-      'Units / Box',
+      'Purchase Unit',
+      'Cost per Pack ($)',
+      'Unit per Pack',
+      'Base Unit',
+      'Cost per Base Unit ($)',
       'Remaining Stock',
-      'Unit Cost ($)',
-      'Box Cost ($)',
+      'Reorder Level',
       'Selling Price ($)',
-      'Stock Value ($)',
+      'Lot #',
       'Expiry Date',
       'Supplier',
+      'Supplier Contact',
+      'Stock Value ($)',
     ];
     const rows = filteredInventory.map((it) => {
       const uCost = getUnitCostPerUsageUnit(it);
+      const activeLots = (it.batches ?? [])
+        .filter((b) => b.qtyRemaining > 0)
+        .sort((a, b) => a.receivedAt.localeCompare(b.receivedAt))
+        .map((b) => b.batchNumber);
+      const fallbackLots =
+        activeLots.length > 0
+          ? activeLots
+          : (it.batches ?? [])
+              .sort((a, b) => a.receivedAt.localeCompare(b.receivedAt))
+              .map((b) => b.batchNumber);
+      const lotStr = Array.from(new Set(fallbackLots.filter(Boolean))).join(', ');
+
       return [
         it.sku,
         it.name,
+        it.brandName ?? '',
         it.category ?? '',
         it.subcategory ?? '',
-        it.packageSize ?? '',
-        it.unit || 'unit',
-        it.unitsPerBox ?? 1,
-        it.stockQty,
-        Number(uCost.toFixed(2)),
+        it.packUnit?.trim() || 'Box',
         Number(it.unitCostUsd.toFixed(2)),
+        it.unitsPerBox ?? 1,
+        it.unit || 'unit',
+        Number(uCost.toFixed(2)),
+        it.stockQty,
+        it.reorderLevel,
         Number((it.retailPriceUsd ?? 0).toFixed(2)),
-        Number((it.stockQty * uCost).toFixed(2)),
+        lotStr,
         it.expiryDate ? formatDateDdMmYyyy(it.expiryDate) : '',
         it.supplier ?? '',
+        it.supplierContact ?? '',
+        Number((it.stockQty * uCost).toFixed(2)),
       ];
     });
     const aoa = [headers, ...rows];
@@ -365,6 +413,157 @@ export function InventoryManagementPage() {
     XLSX.utils.book_append_sheet(wb, ws, 'Inventory Stock');
     XLSX.writeFile(wb, `Clinic_Inventory_${getTodayIso()}.xlsx`);
     showToast('Exported Inventory Excel');
+  };
+
+  const parseExcelDateToIso = (raw: string): string | undefined => {
+    const trimmed = raw.trim();
+    if (!trimmed) return undefined;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+    const dmy = trimmed.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+    if (dmy) {
+      const dd = dmy[1].padStart(2, '0');
+      const mm = dmy[2].padStart(2, '0');
+      const yyyy = dmy[3];
+      return `${yyyy}-${mm}-${dd}`;
+    }
+    if (/^\d{5}(\.\d+)?$/.test(trimmed)) {
+      const parsed = XLSX.SSF.parse_date_code(Number(trimmed));
+      if (parsed && parsed.y && parsed.m && parsed.d) {
+        return `${String(parsed.y).padStart(4, '0')}-${String(parsed.m).padStart(2, '0')}-${String(parsed.d).padStart(2, '0')}`;
+      }
+    }
+    return undefined;
+  };
+
+  const parseMoneyOrNumber = (raw: string): number | undefined => {
+    const clean = raw.replace(/[$,\s]/g, '');
+    if (!clean) return undefined;
+    const n = Number(clean);
+    return Number.isFinite(n) ? n : undefined;
+  };
+
+  const handleImportStockXlsx = async (file: File) => {
+    const rows = await parseSpreadsheetFile(file);
+    if (rows.length === 0) {
+      showToast('Spreadsheet is empty');
+      return;
+    }
+    const existingList = [...inventory];
+    let createdCount = 0;
+    let updatedCount = 0;
+
+    for (const r of rows) {
+      const name = pickField(r, ['Product Name', 'Product', 'Name', 'product_name']);
+      if (!name) continue;
+
+      const rawSku = pickField(r, ['SKU', 'sku']);
+      const brandName = pickField(r, ['Brand Name', 'Brand', 'brand_name']) || undefined;
+      const category = pickField(r, ['Category', 'category']) || undefined;
+      const subcategory = pickField(r, ['Subcategory', 'subcategory']) || undefined;
+      const rawPackUnit = pickField(r, ['Purchase Unit', 'Pack Unit', 'pack_unit']);
+      const rawUnitsPerPack = parseMoneyOrNumber(
+        pickField(r, ['Unit per Pack', 'Units per Pack', 'Units / Box', 'units_per_pack'])
+      );
+      const unitsPerPack = rawUnitsPerPack && rawUnitsPerPack > 1 ? Math.floor(rawUnitsPerPack) : 1;
+      const baseUnit =
+        pickField(r, ['Base Unit', 'Usage Unit', 'Unit', 'base_unit']) || 'unit';
+
+      const costPerPackRaw = parseMoneyOrNumber(
+        pickField(r, ['Cost per Pack ($)', 'Cost per Pack', 'Box Cost ($)', 'Cost ($)', 'unit_cost'])
+      );
+      const costPerBaseRaw = parseMoneyOrNumber(
+        pickField(r, ['Cost per Base Unit ($)', 'Cost per Base Unit', 'Unit Cost ($)'])
+      );
+      const unitCostUsd =
+        costPerPackRaw !== undefined
+          ? Math.max(0, costPerPackRaw)
+          : costPerBaseRaw !== undefined
+          ? Math.max(0, costPerBaseRaw * unitsPerPack)
+          : 0;
+
+      const remainingStockRaw = parseMoneyOrNumber(
+        pickField(r, ['Remaining Stock', 'Initial Stock', 'Stock', 'stock_qty'])
+      );
+      const stockQty = Math.max(0, remainingStockRaw ?? 0);
+
+      const reorderRaw = parseMoneyOrNumber(
+        pickField(r, ['Reorder Level', 'Reorder', 'reorder_level'])
+      );
+      const reorderLevel = Math.max(0, reorderRaw ?? 5);
+
+      const sellRaw = parseMoneyOrNumber(
+        pickField(r, ['Selling Price ($)', 'Selling Price', 'Retail Price ($)', 'Price'])
+      );
+      const retailPriceUsd = Math.max(0, sellRaw ?? 0);
+
+      const lotStr = pickField(r, ['Lot #', 'Lot', 'Batch Number', 'Batch #', 'lot']);
+      const firstLot = lotStr
+        ? lotStr
+            .split(',')[0]
+            .trim()
+        : undefined;
+      const expiryDate = parseExcelDateToIso(
+        pickField(r, ['Expiry Date', 'Expiry', 'expiry_date'])
+      );
+      const supplier = pickField(r, ['Supplier', 'supplier']) || undefined;
+      const supplierContact =
+        pickField(r, ['Supplier Contact', 'supplier_contact']) || undefined;
+
+      const matched =
+        (rawSku
+          ? existingList.find((it) => it.sku.trim().toLowerCase() === rawSku.toLowerCase())
+          : undefined) ||
+        existingList.find((it) => it.name.trim().toLowerCase() === name.toLowerCase());
+
+      if (matched) {
+        await services.inventory.updateItem(matched.id, {
+          sku: rawSku || matched.sku,
+          name,
+          brandName,
+          category,
+          subcategory,
+          packUnit: rawPackUnit || (unitsPerPack > 1 ? 'Box' : undefined),
+          unitsPerBox: unitsPerPack > 1 ? unitsPerPack : undefined,
+          unit: baseUnit,
+          unitCostUsd,
+          stockQty,
+          reorderLevel,
+          retailPriceUsd,
+          expiryDate,
+          supplier,
+          supplierContact,
+        });
+        updatedCount += 1;
+      } else {
+        const created = await services.inventory.createItem({
+          sku: rawSku || `SKU-${Date.now().toString().slice(-5)}-${createdCount + 1}`,
+          name,
+          brandName,
+          category,
+          subcategory,
+          packUnit: rawPackUnit || (unitsPerPack > 1 ? 'Box' : undefined),
+          unitsPerBox: unitsPerPack > 1 ? unitsPerPack : undefined,
+          unit: baseUnit,
+          unitCostUsd,
+          stockQty,
+          reorderLevel,
+          retailPriceUsd,
+          expiryDate,
+          supplier,
+          supplierContact,
+          batchNumber: firstLot,
+        });
+        existingList.push(created);
+        createdCount += 1;
+      }
+    }
+
+    await loadData();
+    if (createdCount === 0 && updatedCount === 0) {
+      showToast('No valid product rows found');
+    } else {
+      showToast(`Imported: ${createdCount} added, ${updatedCount} updated`);
+    }
   };
 
   const handleExportUsageXlsx = () => {
@@ -421,6 +620,14 @@ export function InventoryManagementPage() {
 
   const sharedModals = (
     <>
+      <datalist id="pack-unit-options">
+        <option value="Box" />
+        <option value="Bottle" />
+        <option value="Container" />
+        <option value="Pack" />
+        <option value="Carton" />
+        <option value="Jar" />
+      </datalist>
       {/* Add Product Modal */}
       <Modal
         open={showAddModal}
@@ -458,6 +665,27 @@ export function InventoryManagementPage() {
               onChange={(e) => setAddName(e.target.value)}
             />
           </div>
+          <div className="form-group" style={{ gridColumn: '1 / -1' }}>
+            <label>{t('Brand Name')} <span style={{ fontWeight: 400, color: 'var(--text-muted)', fontSize: 11.5 }}>({t('Displayed to customers in Charge & Checkout')})</span></label>
+            <div style={{ display: 'flex', gap: 6 }}>
+              <input
+                className="input"
+                style={{ flex: 1 }}
+                placeholder="Customer-facing brand name"
+                value={addBrandName}
+                onChange={(e) => setAddBrandName(e.target.value)}
+              />
+              <button
+                type="button"
+                className="btn"
+                title={t('Same as Product Name')}
+                onClick={() => setAddBrandName(addName)}
+                style={{ flexShrink: 0, padding: '0 10px' }}
+              >
+                <Copy size={14} />
+              </button>
+            </div>
+          </div>
           <div className="form-group">
             <label>{t('Category')}</label>
             <input
@@ -476,37 +704,73 @@ export function InventoryManagementPage() {
               onChange={(e) => setAddSubcategory(e.target.value)}
             />
           </div>
-          <div className="form-group">
-            <label>{t('Capsules / Size')}</label>
-            <input
-              className="input mono"
-              placeholder="e.g. 5 vials x 3mL, 30 caps"
-              value={addSize}
-              onChange={(e) => setAddSize(e.target.value)}
-            />
+          <div
+            style={{
+              gridColumn: '1 / -1',
+              padding: 12,
+              borderRadius: 10,
+              border: '1px solid var(--border-color)',
+              background: 'var(--bg-surface-subtle)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 10,
+            }}
+          >
+            <strong style={{ fontSize: 12.5 }}>
+              {t('Packaging & Cost')}
+            </strong>
+            <div className="form-grid-2">
+              <div className="form-group">
+                <label>{t('Purchase Unit')}</label>
+                <input
+                  className="input"
+                  list="pack-unit-options"
+                  placeholder="e.g. Box, Bottle, Case, Pack"
+                  value={addPackUnit}
+                  onChange={(e) => setAddPackUnit(e.target.value)}
+                />
+              </div>
+              <div className="form-group">
+                <label>{t('Cost per Pack ($)')}</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  className="input mono"
+                  value={addCost}
+                  onChange={(e) => setAddCost(e.target.value)}
+                />
+              </div>
+              <div className="form-group">
+                <label>{t('Unit per Pack')}</label>
+                <input
+                  type="number"
+                  min="1"
+                  className="input mono"
+                  placeholder="1 if single item (e.g. 5, 500, 24)"
+                  value={addUnitsPerBox}
+                  onChange={(e) => setAddUnitsPerBox(e.target.value)}
+                />
+              </div>
+              <div className="form-group">
+                <label>{t('Base Unit')}</label>
+                <input
+                  className="input mono"
+                  placeholder="e.g. vial, capsule, piece, mL"
+                  value={addUnit}
+                  onChange={(e) => setAddUnit(e.target.value)}
+                />
+              </div>
+            </div>
+            {Number(addCost) > 0 && (
+              <div className="mono" style={{ fontSize: 12, color: '#059669', fontWeight: 600 }}>
+                = {formatUsd(Number(addCost) / Math.max(1, Math.floor(Number(addUnitsPerBox) || 1)))} / {addUnit.trim() || 'unit'}
+                {Number(addUnitsPerBox) > 1 ? ` (${Math.floor(Number(addUnitsPerBox))} ${addUnit.trim() || 'unit'} per ${addPackUnit.trim() || 'Box'})` : ''}
+              </div>
+            )}
           </div>
           <div className="form-group">
-            <label>{t('Usage Unit (e.g. vial, cap, mL)')}</label>
-            <input
-              className="input mono"
-              placeholder="e.g. vial, cap, mL"
-              value={addUnit}
-              onChange={(e) => setAddUnit(e.target.value)}
-            />
-          </div>
-          <div className="form-group">
-            <label>{t('Units per Box (e.g. 5 vials/box)')}</label>
-            <input
-              type="number"
-              min="1"
-              className="input mono"
-              placeholder="Leave blank if sold/used singly"
-              value={addUnitsPerBox}
-              onChange={(e) => setAddUnitsPerBox(e.target.value)}
-            />
-          </div>
-          <div className="form-group">
-            <label>{t('Initial Stock')}</label>
+            <label>{t('Initial Stock')} ({addUnit.trim() || 'unit'})</label>
             <input
               type="number"
               min="0"
@@ -516,7 +780,7 @@ export function InventoryManagementPage() {
             />
           </div>
           <div className="form-group">
-            <label>{t('Reorder')}</label>
+            <label>{t('Reorder Level')}</label>
             <input
               type="number"
               min="0"
@@ -526,25 +790,7 @@ export function InventoryManagementPage() {
             />
           </div>
           <div className="form-group">
-            <label>
-              {Number(addUnitsPerBox) > 1 ? `${t('Cost')} / Box ($)` : `${t('Cost')} ($)`}
-            </label>
-            <input
-              type="number"
-              step="0.01"
-              min="0"
-              className="input mono"
-              value={addCost}
-              onChange={(e) => setAddCost(e.target.value)}
-            />
-            {Number(addUnitsPerBox) > 1 && Number(addCost) > 0 && (
-              <span className="mono" style={{ fontSize: 11, color: '#059669' }}>
-                = {formatUsd(Number(addCost) / Math.floor(Number(addUnitsPerBox)))} / {addUnit.trim() || 'unit'}
-              </span>
-            )}
-          </div>
-          <div className="form-group">
-            <label>{t('Selling Price')} ($)</label>
+            <label>{t('Selling Price ($)')}</label>
             <input
               type="number"
               step="0.01"
@@ -555,6 +801,19 @@ export function InventoryManagementPage() {
             />
           </div>
           <div className="form-group">
+            <label>{t('Lot #')}</label>
+            <input
+              className="input mono"
+              placeholder="e.g. LOT-2026-01"
+              value={addBatch}
+              onChange={(e) => setAddBatch(e.target.value)}
+            />
+          </div>
+          <div className="form-group">
+            <label>{t('Expiry Date')}</label>
+            <DatePicker value={addExpiry} onChange={setAddExpiry} />
+          </div>
+          <div className="form-group">
             <label>{t('Supplier')}</label>
             <input
               className="input"
@@ -562,16 +821,7 @@ export function InventoryManagementPage() {
               onChange={(e) => setAddSupplier(e.target.value)}
             />
           </div>
-          <div className="form-group">
-            <label>{t('Batch Number')}</label>
-            <input
-              className="input mono"
-              placeholder="e.g. B-2026-01"
-              value={addBatch}
-              onChange={(e) => setAddBatch(e.target.value)}
-            />
-          </div>
-          <div className="form-group">
+          <div className="form-group" style={{ gridColumn: '1 / -1' }}>
             <label>{t('Supplier Contact')}</label>
             <input
               className="input mono"
@@ -580,9 +830,40 @@ export function InventoryManagementPage() {
               onChange={(e) => setAddSupplierContact(e.target.value)}
             />
           </div>
-          <div className="form-group">
-            <label>{t('New Expiry')}</label>
-            <DatePicker value={addExpiry} onChange={setAddExpiry} />
+          <div className="form-group" style={{ gridColumn: '1 / -1' }}>
+            <label>{t('Product Image')}</label>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              {addImageDataUrl && (
+                <img
+                  src={addImageDataUrl}
+                  alt="Product preview"
+                  style={{ width: 48, height: 48, borderRadius: 8, objectFit: 'cover', border: '1px solid var(--border-color)' }}
+                />
+              )}
+              <label className="btn btn-sm" style={{ cursor: 'pointer' }}>
+                <ImagePlus size={14} />
+                {addImageDataUrl ? t('Change Image') : t('Upload Image')}
+                <input
+                  type="file"
+                  accept="image/*"
+                  style={{ display: 'none' }}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (!f) return;
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                      if (typeof reader.result === 'string') setAddImageDataUrl(reader.result);
+                    };
+                    reader.readAsDataURL(f);
+                  }}
+                />
+              </label>
+              {addImageDataUrl && (
+                <button type="button" className="btn btn-sm" onClick={() => setAddImageDataUrl('')}>
+                  {t('Remove')}
+                </button>
+              )}
+            </div>
           </div>
         </form>
       </Modal>
@@ -623,6 +904,27 @@ export function InventoryManagementPage() {
               onChange={(e) => setEdName(e.target.value)}
             />
           </div>
+          <div className="form-group" style={{ gridColumn: '1 / -1' }}>
+            <label>{t('Brand Name')} <span style={{ fontWeight: 400, color: 'var(--text-muted)', fontSize: 11.5 }}>({t('Displayed to customers in Charge & Checkout')})</span></label>
+            <div style={{ display: 'flex', gap: 6 }}>
+              <input
+                className="input"
+                style={{ flex: 1 }}
+                placeholder="Customer-facing brand name"
+                value={edBrandName}
+                onChange={(e) => setEdBrandName(e.target.value)}
+              />
+              <button
+                type="button"
+                className="btn"
+                title={t('Same as Product Name')}
+                onClick={() => setEdBrandName(edName)}
+                style={{ flexShrink: 0, padding: '0 10px' }}
+              >
+                <Copy size={14} />
+              </button>
+            </div>
+          </div>
           <div className="form-group">
             <label>{t('Category')}</label>
             <input
@@ -641,37 +943,73 @@ export function InventoryManagementPage() {
               onChange={(e) => setEdSubcategory(e.target.value)}
             />
           </div>
-          <div className="form-group">
-            <label>{t('Capsules / Size')}</label>
-            <input
-              className="input mono"
-              placeholder="e.g. 5 vials x 3mL, 30 caps"
-              value={edSize}
-              onChange={(e) => setEdSize(e.target.value)}
-            />
+          <div
+            style={{
+              gridColumn: '1 / -1',
+              padding: 12,
+              borderRadius: 10,
+              border: '1px solid var(--border-color)',
+              background: 'var(--bg-surface-subtle)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 10,
+            }}
+          >
+            <strong style={{ fontSize: 12.5 }}>
+              {t('Packaging & Cost')}
+            </strong>
+            <div className="form-grid-2">
+              <div className="form-group">
+                <label>{t('Purchase Unit')}</label>
+                <input
+                  className="input"
+                  list="pack-unit-options"
+                  placeholder="e.g. Box, Bottle, Case, Pack"
+                  value={edPackUnit}
+                  onChange={(e) => setEdPackUnit(e.target.value)}
+                />
+              </div>
+              <div className="form-group">
+                <label>{t('Cost per Pack ($)')}</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  className="input mono"
+                  value={edCost}
+                  onChange={(e) => setEdCost(e.target.value)}
+                />
+              </div>
+              <div className="form-group">
+                <label>{t('Unit per Pack')}</label>
+                <input
+                  type="number"
+                  min="1"
+                  className="input mono"
+                  placeholder="1 if single item (e.g. 5, 500, 24)"
+                  value={edUnitsPerBox}
+                  onChange={(e) => setEdUnitsPerBox(e.target.value)}
+                />
+              </div>
+              <div className="form-group">
+                <label>{t('Base Unit')}</label>
+                <input
+                  className="input mono"
+                  placeholder="e.g. vial, capsule, piece, mL"
+                  value={edUnit}
+                  onChange={(e) => setEdUnit(e.target.value)}
+                />
+              </div>
+            </div>
+            {Number(edCost) > 0 && (
+              <div className="mono" style={{ fontSize: 12, color: '#059669', fontWeight: 600 }}>
+                = {formatUsd(Number(edCost) / Math.max(1, Math.floor(Number(edUnitsPerBox) || 1)))} / {edUnit.trim() || 'unit'}
+                {Number(edUnitsPerBox) > 1 ? ` (${Math.floor(Number(edUnitsPerBox))} ${edUnit.trim() || 'unit'} per ${edPackUnit.trim() || 'Box'})` : ''}
+              </div>
+            )}
           </div>
           <div className="form-group">
-            <label>{t('Usage Unit (e.g. vial, cap, mL)')}</label>
-            <input
-              className="input mono"
-              placeholder="e.g. vial, cap, mL"
-              value={edUnit}
-              onChange={(e) => setEdUnit(e.target.value)}
-            />
-          </div>
-          <div className="form-group">
-            <label>{t('Units per Box (e.g. 5 vials/box)')}</label>
-            <input
-              type="number"
-              min="1"
-              className="input mono"
-              placeholder="Leave blank if sold/used singly"
-              value={edUnitsPerBox}
-              onChange={(e) => setEdUnitsPerBox(e.target.value)}
-            />
-          </div>
-          <div className="form-group">
-            <label>{t('Reorder')}</label>
+            <label>{t('Reorder Level')}</label>
             <input
               type="number"
               min="0"
@@ -681,25 +1019,7 @@ export function InventoryManagementPage() {
             />
           </div>
           <div className="form-group">
-            <label>
-              {Number(edUnitsPerBox) > 1 ? `${t('Cost')} / Box ($)` : `${t('Cost')} ($)`}
-            </label>
-            <input
-              type="number"
-              step="0.01"
-              min="0"
-              className="input mono"
-              value={edCost}
-              onChange={(e) => setEdCost(e.target.value)}
-            />
-            {Number(edUnitsPerBox) > 1 && Number(edCost) > 0 && (
-              <span className="mono" style={{ fontSize: 11, color: '#059669' }}>
-                = {formatUsd(Number(edCost) / Math.floor(Number(edUnitsPerBox)))} / {edUnit.trim() || 'unit'}
-              </span>
-            )}
-          </div>
-          <div className="form-group">
-            <label>{t('Selling Price')} ($)</label>
+            <label>{t('Selling Price ($)')}</label>
             <input
               type="number"
               step="0.01"
@@ -710,6 +1030,10 @@ export function InventoryManagementPage() {
             />
           </div>
           <div className="form-group">
+            <label>{t('Expiry Date')}</label>
+            <DatePicker value={edExpiry} onChange={setEdExpiry} />
+          </div>
+          <div className="form-group">
             <label>{t('Supplier')}</label>
             <input
               className="input"
@@ -717,7 +1041,7 @@ export function InventoryManagementPage() {
               onChange={(e) => setEdSupplier(e.target.value)}
             />
           </div>
-          <div className="form-group">
+          <div className="form-group" style={{ gridColumn: '1 / -1' }}>
             <label>{t('Supplier Contact')}</label>
             <input
               className="input mono"
@@ -726,9 +1050,40 @@ export function InventoryManagementPage() {
               onChange={(e) => setEdSupplierContact(e.target.value)}
             />
           </div>
-          <div className="form-group">
-            <label>{t('New Expiry')}</label>
-            <DatePicker value={edExpiry} onChange={setEdExpiry} />
+          <div className="form-group" style={{ gridColumn: '1 / -1' }}>
+            <label>{t('Product Image')}</label>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              {edImageDataUrl && (
+                <img
+                  src={edImageDataUrl}
+                  alt="Product preview"
+                  style={{ width: 48, height: 48, borderRadius: 8, objectFit: 'cover', border: '1px solid var(--border-color)' }}
+                />
+              )}
+              <label className="btn btn-sm" style={{ cursor: 'pointer' }}>
+                <ImagePlus size={14} />
+                {edImageDataUrl ? t('Change Image') : t('Upload Image')}
+                <input
+                  type="file"
+                  accept="image/*"
+                  style={{ display: 'none' }}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (!f) return;
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                      if (typeof reader.result === 'string') setEdImageDataUrl(reader.result);
+                    };
+                    reader.readAsDataURL(f);
+                  }}
+                />
+              </label>
+              {edImageDataUrl && (
+                <button type="button" className="btn btn-sm" onClick={() => setEdImageDataUrl('')}>
+                  {t('Remove')}
+                </button>
+              )}
+            </div>
           </div>
         </form>
       </Modal>
@@ -815,7 +1170,7 @@ export function InventoryManagementPage() {
                     setRestockQty('1');
                   }}
                 >
-                  {t('Boxes')} (×{restockItem.unitsPerBox} {restockItem.unit || 'unit'})
+                  {restockItem.packUnit?.trim() || 'Box'} (×{restockItem.unitsPerBox} {restockItem.unit || 'unit'})
                 </button>
                 <button
                   type="button"
@@ -851,7 +1206,7 @@ export function InventoryManagementPage() {
           <div className="form-group">
             <label>
               {restockItem?.unitsPerBox && restockItem.unitsPerBox > 1
-                ? `${t('Cost')} / Box ($)`
+                ? `${t('Cost')} / ${restockItem.packUnit?.trim() || 'Box'} ($)`
                 : `${t('Cost')} ($)`}
             </label>
             <input
@@ -895,6 +1250,15 @@ export function InventoryManagementPage() {
       </Modal>
     </>
   );
+
+  if (privacyLock.hidden) {
+    return (
+      <PagePrivacyHiddenView
+        title="Inventory Information Hidden"
+        lockState={privacyLock}
+      />
+    );
+  }
 
   // STOCK VALUE BREAKDOWN VIEW (/inventory-management/stock-value)
   if (detailProductId === 'stock-value') {
@@ -1222,7 +1586,7 @@ export function InventoryManagementPage() {
                       </span>
                       {item.unitsPerBox && item.unitsPerBox > 1 && (
                         <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                          ({formatUsd(item.unitCostUsd)} / Box)
+                          ({formatUsd(item.unitCostUsd)} / {item.packUnit?.trim() || 'Box'})
                         </div>
                       )}
                     </td>
@@ -1427,7 +1791,7 @@ export function InventoryManagementPage() {
             </div>
             <div className="mono" style={{ fontSize: 12.5, color: 'var(--text-muted)', marginTop: 4 }}>
               {activeProduct.unitsPerBox && activeProduct.unitsPerBox > 1
-                ? `${t('Cost')}: ${formatUsd(activeProduct.unitCostUsd)} / Box (${formatUsd(getUnitCostPerUsageUnit(activeProduct))} / ${activeProduct.unit || 'unit'})`
+                ? `${t('Cost')}: ${formatUsd(activeProduct.unitCostUsd)} / ${activeProduct.packUnit?.trim() || 'Box'} (${formatUsd(getUnitCostPerUsageUnit(activeProduct))} / ${activeProduct.unit || 'unit'})`
                 : `${t('Cost')}: ${formatUsd(activeProduct.unitCostUsd)}`}
             </div>
           </div>
@@ -1605,49 +1969,6 @@ export function InventoryManagementPage() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       {toast && <div className="toast-banner">{toast}</div>}
 
-      {/* Header */}
-      <div
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          gap: 12,
-        }}
-      >
-        <div>
-          <h2 className="serif" style={{ margin: 0, fontSize: 26, fontWeight: 700 }}>
-            {t('Inventory Management')}
-          </h2>
-          <p style={{ margin: '2px 0 0', fontSize: 13, color: 'var(--text-muted)' }}>
-            {t('Track remaining stock, automatic service-bundle deductions, and product usage history')}
-          </p>
-        </div>
-
-        <div style={{ display: 'flex', gap: 8 }}>
-          <button type="button" className="btn btn-blue" onClick={openAddModal}>
-            <Plus size={14} />
-            {t('Add Product')}
-          </button>
-          <button type="button" className="btn" onClick={() => void loadData()}>
-            <RefreshCw size={14} />
-            {t('Refresh Data')}
-          </button>
-          {tab === 'overview' && (
-            <button type="button" className="btn" onClick={handleExportStockXlsx}>
-              <Download size={14} />
-              {t('Export')}
-            </button>
-          )}
-          {tab === 'usage' && (
-            <button type="button" className="btn btn-blue" onClick={handleExportUsageXlsx}>
-              <Download size={14} />
-              {t('Export')}
-            </button>
-          )}
-        </div>
-      </div>
-
       {/* 3 KPI Cards */}
       <div
         style={{
@@ -1658,13 +1979,13 @@ export function InventoryManagementPage() {
       >
         <div
           className="card fin-kpi-card"
-          style={{ padding: '18px 20px', borderTop: '3px solid #5c6927' }}
+          style={{ padding: '16px 20px', borderTop: '3px solid #5c6927' }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--text-muted)', fontSize: 12, fontWeight: 700, letterSpacing: '0.05em' }}>
             <Package size={15} style={{ color: '#5c6927' }} />
             {t('TOTAL PRODUCTS')}
           </div>
-          <div className="mono" style={{ fontSize: 28, fontWeight: 800, lineHeight: 1.15, marginTop: 8 }}>
+          <div className="mono" style={{ fontSize: 26, fontWeight: 800, lineHeight: 1.15, marginTop: 6 }}>
             {inventory.length}
           </div>
         </div>
@@ -1684,7 +2005,7 @@ export function InventoryManagementPage() {
             }
           }}
           style={{
-            padding: '18px 20px',
+            padding: '16px 20px',
             cursor: 'pointer',
             borderTop: '3px solid #059669',
           }}
@@ -1697,199 +2018,276 @@ export function InventoryManagementPage() {
             </span>
             <span style={{ fontSize: 12, fontWeight: 700, color: '#059669' }}>View →</span>
           </div>
-          <div className="mono" style={{ fontSize: 28, fontWeight: 800, lineHeight: 1.15, marginTop: 8, color: '#059669' }}>
+          <div className="mono" style={{ fontSize: 26, fontWeight: 800, lineHeight: 1.15, marginTop: 6, color: '#059669' }}>
             {formatUsd(inventory.reduce((s, i) => s + i.stockQty * getUnitCostPerUsageUnit(i), 0))}
           </div>
         </div>
 
         <div
           className="card fin-kpi-card"
-          style={{ padding: '18px 20px', borderTop: '3px solid #e11d48' }}
+          style={{ padding: '16px 20px', borderTop: '3px solid #e11d48' }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--text-muted)', fontSize: 12, fontWeight: 700, letterSpacing: '0.05em' }}>
             <AlertTriangle size={15} style={{ color: '#e11d48' }} />
             {t('LOW / OUT OF STOCK')}
           </div>
-          <div className="mono" style={{ fontSize: 28, fontWeight: 800, lineHeight: 1.15, marginTop: 8, color: '#e11d48' }}>
+          <div className="mono" style={{ fontSize: 26, fontWeight: 800, lineHeight: 1.15, marginTop: 6, color: '#e11d48' }}>
             {lowStockItems.length}
           </div>
         </div>
       </div>
 
-      {/* Sub-Tabs */}
-      <div className="tabs-strip" role="tablist">
-        <button
-          type="button"
-          className={`tab-btn ${tab === 'overview' ? 'active' : ''}`}
-          onClick={() => setTab('overview')}
-        >
-          {t('Stock & Remaining')} ({inventory.length})
-        </button>
-        <button
-          type="button"
-          className={`tab-btn ${tab === 'usage' ? 'active' : ''}`}
-          onClick={() => setTab('usage')}
-        >
-          {t('Product Usage Log')} ({usageLogs.length})
-        </button>
-        <button
-          type="button"
-          className={`tab-btn ${tab === 'alerts' ? 'active' : ''}`}
-          onClick={() => setTab('alerts')}
-        >
-          {t('Low Stock Alerts')} ({lowStockItems.length})
-        </button>
+      {/* Sub-Tabs + Actions */}
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: 12,
+        }}
+      >
+        <div className="tabs-strip" role="tablist">
+          <button
+            type="button"
+            className={`tab-btn ${tab === 'overview' ? 'active' : ''}`}
+            onClick={() => setTab('overview')}
+          >
+            {t('Stock & Remaining')} ({inventory.length})
+          </button>
+          <button
+            type="button"
+            className={`tab-btn ${tab === 'usage' ? 'active' : ''}`}
+            onClick={() => setTab('usage')}
+          >
+            {t('Product Usage Log')} ({usageLogs.length})
+          </button>
+          <button
+            type="button"
+            className={`tab-btn ${tab === 'alerts' ? 'active' : ''}`}
+            onClick={() => setTab('alerts')}
+          >
+            {t('Low Stock Alerts')} ({lowStockItems.length})
+          </button>
+        </div>
+
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button type="button" className="btn" onClick={privacyLock.lock}>
+            <EyeOff size={14} />
+            {t('Hide')}
+          </button>
+          <button type="button" className="btn btn-blue" onClick={openAddModal}>
+            <Plus size={14} />
+            {t('Add Product')}
+          </button>
+          {tab === 'overview' && (
+            <>
+              <label className="btn" style={{ cursor: 'pointer' }}>
+                <Upload size={14} />
+                {t('Import')}
+                <input
+                  type="file"
+                  accept=".xlsx,.xls,.csv"
+                  style={{ display: 'none' }}
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = '';
+                    if (!file) return;
+                    await handleImportStockXlsx(file);
+                  }}
+                />
+              </label>
+              <button type="button" className="btn" onClick={handleExportStockXlsx}>
+                <Download size={14} />
+                {t('Export')}
+              </button>
+            </>
+          )}
+          {tab === 'usage' && (
+            <button type="button" className="btn btn-blue" onClick={handleExportUsageXlsx}>
+              <Download size={14} />
+              {t('Export')}
+            </button>
+          )}
+        </div>
       </div>
 
       {/* TAB 1: STOCK & REMAINING */}
       {tab === 'overview' && (
         <div className="card">
-          <div className="card-header" style={{ flexWrap: 'wrap', gap: 10 }}>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-              <div className="search-box" style={{ minWidth: 280 }}>
-                <Search size={14} />
-                <input
-                  className="search-input"
-                  placeholder={t('Search items by name, SKU or type...')}
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                />
-              </div>
-              <select
-                className="select"
-                style={{ width: 170 }}
-                value={catFilter}
-                onChange={(e) => {
-                  setCatFilter(e.target.value);
-                  setSubcatFilter('');
-                }}
-              >
-                <option value="">{t('All Categories')}</option>
-                {categories.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-              {subcategories.length > 0 && (
+          <div className="card-body">
+            <div className="toolbar" style={{ marginBottom: 14 }}>
+              <div className="toolbar-left" style={{ flexWrap: 'wrap' }}>
+                <div className="search-box" style={{ minWidth: 260 }}>
+                  <Search size={14} />
+                  <input
+                    className="search-input"
+                    placeholder={t('Search items by name, SKU or type...')}
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                  />
+                </div>
                 <select
                   className="select"
-                  style={{ width: 160 }}
-                  value={subcatFilter}
-                  onChange={(e) => setSubcatFilter(e.target.value)}
+                  style={{ width: 170 }}
+                  value={catFilter}
+                  onChange={(e) => {
+                    setCatFilter(e.target.value);
+                    setSubcatFilter('');
+                  }}
                 >
-                  <option value="">{t('All Subcategories')}</option>
-                  {subcategories.map((sc) => (
-                    <option key={sc} value={sc}>
-                      {sc}
+                  <option value="">{t('All Categories')}</option>
+                  {categories.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
                     </option>
                   ))}
                 </select>
-              )}
+                {subcategories.length > 0 && (
+                  <select
+                    className="select"
+                    style={{ width: 160 }}
+                    value={subcatFilter}
+                    onChange={(e) => setSubcatFilter(e.target.value)}
+                  >
+                    <option value="">{t('All Subcategories')}</option>
+                    {subcategories.map((sc) => (
+                      <option key={sc} value={sc}>
+                        {sc}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+
+              <div className="segmented">
+                {(
+                  [
+                    { id: 'all', label: t('All') },
+                    { id: 'low', label: t('Low Stock') },
+                    { id: 'out', label: t('Out of Stock') },
+                  ] as const
+                ).map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    className={`segmented-btn ${stockFilter === s.id ? 'active' : ''}`}
+                    onClick={() => setStockFilter(s.id)}
+                  >
+                    {s.label}
+                  </button>
+                ))}
+              </div>
             </div>
 
-            <div className="segmented">
-              {(
-                [
-                  { id: 'all', label: t('All') },
-                  { id: 'low', label: t('Low Stock') },
-                  { id: 'out', label: t('Out of Stock') },
-                ] as const
-              ).map((s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  className={`segmented-btn ${stockFilter === s.id ? 'active' : ''}`}
-                  onClick={() => setStockFilter(s.id)}
-                >
-                  {s.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="table-wrap">
-            <table
-              className="table"
-              style={{
-                borderCollapse: 'collapse',
-                fontSize: 14,
-              }}
-            >
-              <thead>
-                <tr
-                  style={{
-                    background: '#5c6927',
-                    color: '#ffffff',
-                  }}
-                >
-                  <th style={{ background: '#5c6927', color: '#ffffff', borderBottom: '1px solid #48531e', padding: '13px 16px', fontSize: 12, letterSpacing: '0.06em', whiteSpace: 'nowrap' }}>
-                    SKU
-                  </th>
-                  <th style={{ background: '#5c6927', color: '#ffffff', borderBottom: '1px solid #48531e', padding: '13px 16px', fontSize: 12, letterSpacing: '0.06em', whiteSpace: 'nowrap' }}>
-                    {t('Category')}
-                  </th>
-                  <th style={{ background: '#5c6927', color: '#ffffff', borderBottom: '1px solid #48531e', padding: '13px 16px', fontSize: 12, letterSpacing: '0.06em', whiteSpace: 'nowrap' }}>
-                    {t('Subcategory')}
-                  </th>
-                  <th style={{ background: '#5c6927', color: '#ffffff', borderBottom: '1px solid #48531e', padding: '13px 16px', fontSize: 12, letterSpacing: '0.06em', minWidth: 240 }}>
-                    {t('Product Name')}
-                  </th>
-                  <th style={{ background: '#5c6927', color: '#ffffff', borderBottom: '1px solid #48531e', padding: '13px 16px', fontSize: 12, letterSpacing: '0.06em', textAlign: 'center', whiteSpace: 'nowrap' }}>
-                    {t('Remaining Stock')}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredInventory.map((item, rowIdx) => {
-                  const isOut = item.stockQty <= 0;
-                  const isLow = item.stockQty > 0 && item.stockQty <= item.reorderLevel;
-                  const rowBg = rowIdx % 2 === 1 ? 'var(--bg-surface-subtle)' : 'var(--bg-surface)';
-                  return (
-                    <tr key={item.id} style={{ background: rowBg }}>
-                      <td className="mono" style={{ padding: '13px 16px', fontSize: 13.5, fontWeight: 600, color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
-                        {item.sku}
-                      </td>
-                      <td style={{ padding: '13px 16px', fontSize: 14, whiteSpace: 'nowrap' }}>
-                        {item.category ?? '—'}
-                      </td>
-                      <td style={{ padding: '13px 16px', fontSize: 14, whiteSpace: 'nowrap', color: 'var(--text-secondary)' }}>
-                        {item.subcategory ?? '—'}
-                      </td>
-                      <td style={{ padding: '13px 16px' }}>
-                        <button
-                          type="button"
-                          onClick={() => navigate(`/inventory-management/${item.id}`)}
-                          style={{
-                            background: 'none',
-                            border: 'none',
-                            padding: 0,
-                            margin: 0,
-                            color: 'var(--accent)',
-                            fontWeight: 700,
-                            fontSize: 14,
-                            cursor: 'pointer',
-                            textAlign: 'left',
-                          }}
-                        >
-                          {item.name}
-                        </button>
-                      </td>
-                      <td style={{ padding: '13px 16px', textAlign: 'center', whiteSpace: 'nowrap' }}>
-                        <span
-                          className={`badge mono ${
-                            isOut ? 'badge-danger' : isLow ? 'badge-warning' : 'badge-success'
-                          }`}
-                          style={{ fontSize: 12.5, padding: '5px 12px', fontWeight: 700 }}
-                        >
-                          {formatStockDisplay(item)}
-                        </span>
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th style={{ width: '1%', whiteSpace: 'nowrap' }}>SKU</th>
+                    <th style={{ width: '1%', whiteSpace: 'nowrap' }}>{t('Category')}</th>
+                    <th style={{ width: '1%', whiteSpace: 'nowrap' }}>{t('Subcategory')}</th>
+                    <th style={{ width: 56, textAlign: 'center' }}>{t('Image')}</th>
+                    <th>{t('Product Name')}</th>
+                    <th>{t('Brand Name')}</th>
+                    <th style={{ width: '1%', textAlign: 'center', whiteSpace: 'nowrap' }}>{t('Remaining Stock')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredInventory.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} style={{ textAlign: 'center', padding: 36, color: 'var(--text-muted)' }}>
+                        {t('No products found matching your filter.')}
                       </td>
                     </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                  ) : (
+                    filteredInventory.map((item) => {
+                      const isOut = item.stockQty <= 0;
+                      const isLow = item.stockQty > 0 && item.stockQty <= item.reorderLevel;
+                      return (
+                        <tr key={item.id}>
+                          <td className="mono" style={{ width: '1%', fontSize: 12.5, color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
+                            {item.sku}
+                          </td>
+                          <td style={{ width: '1%', whiteSpace: 'nowrap' }}>
+                            {item.category ? (
+                              <span className="badge badge-neutral" style={{ textTransform: 'capitalize' }}>
+                                {item.category}
+                              </span>
+                            ) : (
+                              '—'
+                            )}
+                          </td>
+                          <td style={{ width: '1%', whiteSpace: 'nowrap', color: 'var(--text-muted)' }}>
+                            {item.subcategory ?? '—'}
+                          </td>
+                          <td style={{ width: 56, textAlign: 'center' }}>
+                            {item.imageDataUrl ? (
+                              <img
+                                src={item.imageDataUrl}
+                                alt={item.name}
+                                onClick={() => setPreviewProductImg(item.imageDataUrl!)}
+                                style={{
+                                  width: 36,
+                                  height: 36,
+                                  borderRadius: 8,
+                                  objectFit: 'cover',
+                                  border: '1px solid var(--border-color)',
+                                  cursor: 'pointer',
+                                  display: 'block',
+                                  margin: '0 auto',
+                                }}
+                              />
+                            ) : (
+                              <div
+                                style={{
+                                  width: 36,
+                                  height: 36,
+                                  borderRadius: 8,
+                                  background: 'var(--bg-surface-subtle)',
+                                  border: '1px solid var(--border-color)',
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  color: 'var(--text-muted)',
+                                }}
+                              >
+                                <Package size={15} />
+                              </div>
+                            )}
+                          </td>
+                          <td>
+                            <button
+                              type="button"
+                              className="patient-link"
+                              onClick={() => navigate(`/inventory-management/${item.id}`)}
+                            >
+                              {item.name}
+                            </button>
+                          </td>
+                          <td>
+                            {item.brandName ? (
+                              <span style={{ fontWeight: 500 }}>{item.brandName}</span>
+                            ) : (
+                              <span style={{ color: 'var(--text-muted)' }}>—</span>
+                            )}
+                          </td>
+                          <td style={{ width: '1%', textAlign: 'center', whiteSpace: 'nowrap' }}>
+                            <span
+                              className={`badge mono ${
+                                isOut ? 'badge-danger' : isLow ? 'badge-warning' : 'badge-success'
+                              }`}
+                            >
+                              {formatStockDisplay(item)}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       )}
@@ -1897,40 +2295,41 @@ export function InventoryManagementPage() {
       {/* TAB 2: PRODUCT USAGE LOG */}
       {tab === 'usage' && (
         <div className="card">
-          <div className="card-header" style={{ flexWrap: 'wrap', gap: 10 }}>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-              <div className="search-box" style={{ minWidth: 220 }}>
-                <Search size={14} />
-                <input
-                  className="search-input"
-                  placeholder={t('Search product, service, invoice, patient…')}
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                />
-              </div>
-              <select
-                className="select"
-                style={{ width: 170 }}
-                value={sourceFilter}
-                onChange={(e) =>
-                  setSourceFilter(e.target.value as 'all' | StockUsageLog['sourceType'])
-                }
-              >
-                <option value="all">{t('All Sources')}</option>
-                <option value="service_bundle">{t('Service Bundle')}</option>
-                <option value="direct_pos">{t('POS Sale')}</option>
-                <option value="manual">{t('Manual')}</option>
-              </select>
-              <div style={{ width: 145 }}>
-                <DatePicker value={fromDate} onChange={setFromDate} placeholder="From dd/mm/yyyy" />
-              </div>
-              <div style={{ width: 145 }}>
-                <DatePicker value={toDate} onChange={setToDate} placeholder="To dd/mm/yyyy" />
+          <div className="card-body">
+            <div className="toolbar" style={{ marginBottom: 14 }}>
+              <div className="toolbar-left" style={{ flexWrap: 'wrap' }}>
+                <div className="search-box" style={{ minWidth: 220 }}>
+                  <Search size={14} />
+                  <input
+                    className="search-input"
+                    placeholder={t('Search product, service, invoice, patient…')}
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                  />
+                </div>
+                <select
+                  className="select"
+                  style={{ width: 170 }}
+                  value={sourceFilter}
+                  onChange={(e) =>
+                    setSourceFilter(e.target.value as 'all' | StockUsageLog['sourceType'])
+                  }
+                >
+                  <option value="all">{t('All Sources')}</option>
+                  <option value="service_bundle">{t('Service Bundle')}</option>
+                  <option value="direct_pos">{t('POS Sale')}</option>
+                  <option value="manual">{t('Manual')}</option>
+                </select>
+                <div style={{ width: 145 }}>
+                  <DatePicker value={fromDate} onChange={setFromDate} placeholder="From dd/mm/yyyy" />
+                </div>
+                <div style={{ width: 145 }}>
+                  <DatePicker value={toDate} onChange={setToDate} placeholder="To dd/mm/yyyy" />
+                </div>
               </div>
             </div>
-          </div>
 
-          <div className="table-wrap">
+            <div className="table-wrap">
             <table className="table">
               <thead>
                 <tr>
@@ -2013,6 +2412,7 @@ export function InventoryManagementPage() {
                 )}
               </tbody>
             </table>
+            </div>
           </div>
         </div>
       )}
@@ -2087,6 +2487,20 @@ export function InventoryManagementPage() {
       )}
 
       {sharedModals}
+      {previewProductImg && (
+        <Modal
+          open={Boolean(previewProductImg)}
+          onClose={() => setPreviewProductImg(null)}
+          title={t('Product Image')}
+          size="md"
+        >
+          <img
+            src={previewProductImg}
+            alt="Product preview"
+            style={{ width: '100%', maxHeight: '70vh', objectFit: 'contain', borderRadius: 8, display: 'block' }}
+          />
+        </Modal>
+      )}
     </div>
   );
 }

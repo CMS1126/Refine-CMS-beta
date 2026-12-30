@@ -1,6 +1,7 @@
 import {
   AlertTriangle,
   Download,
+  EyeOff,
   Gift,
   History,
   Package,
@@ -17,6 +18,7 @@ import type { FormEvent } from 'react';
 import * as XLSX from 'xlsx';
 import { DatePicker } from '../components/ui/DatePicker';
 import { Modal } from '../components/ui/Modal';
+import { PagePrivacyHiddenView, usePagePrivacyLock } from '../components/ui/PagePrivacyLock';
 import { useLanguage } from '../context/LanguageContext';
 import { services } from '../services';
 import type {
@@ -46,6 +48,9 @@ interface InventoryPageProps {
 
 export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) {
   const { t } = useLanguage();
+  const privacyLock = usePagePrivacyLock(
+    initialTab === 'services' ? 'refine_privacy_hide_services' : 'refine_privacy_hide_products'
+  );
   const [inventory, setInventory] = useState<InventoryItem[]>([]);
   const [catalog, setCatalog] = useState<ServiceItem[]>([]);
   const [serviceCats, setServiceCats] = useState<string[]>([]);
@@ -621,6 +626,15 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
     URL.revokeObjectURL(url);
   };
 
+  if (privacyLock.hidden) {
+    return (
+      <PagePrivacyHiddenView
+        title={initialTab === 'services' ? 'Services Information Hidden' : 'Inventory Information Hidden'}
+        lockState={privacyLock}
+      />
+    );
+  }
+
   // SERVICES VIEW
   if (initialTab === 'services') {
     return (
@@ -657,6 +671,10 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
               </div>
 
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button type="button" className="btn" onClick={privacyLock.lock}>
+                  <EyeOff size={14} />
+                  {t('Hide')}
+                </button>
                 <button
                   type="button"
                   className="btn"
