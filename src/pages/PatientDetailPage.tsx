@@ -116,6 +116,7 @@ export function PatientDetailPage() {
   const [editGender, setEditGender] = useState<Gender>('Female');
   const [editAddress, setEditAddress] = useState('');
   const [editSpecialist, setEditSpecialist] = useState('');
+  const [editRegDate, setEditRegDate] = useState('');
   const [editPhotoDataUrl, setEditPhotoDataUrl] = useState('');
   const [previewNotePhoto, setPreviewNotePhoto] = useState<string | null>(null);
 
@@ -249,6 +250,7 @@ export function PatientDetailPage() {
     setEditGender(patient.gender ?? 'Female');
     setEditAddress(patient.address ?? '');
     setEditSpecialist(patient.assignedSpecialistId ?? '');
+    setEditRegDate(patient.createdAt ?? getTodayIso());
     setEditPhotoDataUrl(patient.photoDataUrl ?? '');
     setEditOpen(true);
   };
@@ -262,6 +264,7 @@ export function PatientDetailPage() {
       gender: editGender,
       address: editAddress.trim() || undefined,
       assignedSpecialistId: editSpecialist || undefined,
+      createdAt: editRegDate || patient.createdAt,
       photoDataUrl: editPhotoDataUrl || undefined,
     });
     setEditOpen(false);
@@ -1490,7 +1493,11 @@ export function PatientDetailPage() {
               ))}
             </select>
           </div>
-          <div className="form-group" style={{ gridColumn: '1 / -1' }}>
+          <div className="form-group">
+            <label>Registration Date</label>
+            <DatePicker value={editRegDate} onChange={setEditRegDate} />
+          </div>
+          <div className="form-group">
             <label>Address</label>
             <input className="input" value={editAddress} onChange={(e) => setEditAddress(e.target.value)} />
           </div>

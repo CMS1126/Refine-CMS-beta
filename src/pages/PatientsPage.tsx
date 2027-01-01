@@ -219,6 +219,7 @@ export function PatientsPage() {
       isPackageMember: false,
       consentSigned: regConsent,
       consentDate: regConsent ? regDate : undefined,
+      createdAt: regDate || getTodayIso(),
       notes: regNotes.trim() || undefined,
       photoDataUrl: regPhotoDataUrl || undefined,
     });

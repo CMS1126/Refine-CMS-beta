@@ -112,7 +112,7 @@ export const mockPatientService: IPatientService = {
   },
 
   async create(
-    input: Omit<Patient, 'id' | 'code' | 'createdAt'>
+    input: Omit<Patient, 'id' | 'code' | 'createdAt'> & { createdAt?: string }
   ): Promise<Patient> {
     const maxCodeNum = mockPatients.reduce((max, p) => {
       const n = Number(p.code.replace(/\D/g, '')) || 0;
@@ -122,7 +122,7 @@ export const mockPatientService: IPatientService = {
       ...input,
       id: nextId('pat'),
       code: `P${String(maxCodeNum + 1).padStart(4, '0')}`,
-      createdAt: getTodayIso(),
+      createdAt: input.createdAt || getTodayIso(),
     };
     mockPatients.unshift(created);
     saveMockList(STORAGE_KEYS.patients, mockPatients);

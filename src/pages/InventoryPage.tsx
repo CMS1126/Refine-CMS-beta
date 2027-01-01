@@ -83,6 +83,7 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
   const [bundledInventory, setBundledInventory] = useState<BundledInventoryEntry[]>([]);
   const [pickBundleSrvId, setPickBundleSrvId] = useState('');
   const [pickBundleSrvSess, setPickBundleSrvSess] = useState('1');
+  const [pickBundleSrvCustom, setPickBundleSrvCustom] = useState(false);
   const [pickBundleInvId, setPickBundleInvId] = useState('');
   const [pickBundleInvQty, setPickBundleInvQty] = useState('1');
   const [pkgTierIdx, setPkgTierIdx] = useState<number | null>(null);
@@ -285,6 +286,7 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
     setBundledInventory((tier.bundledInventory ?? []).map((b) => ({ ...b })));
     setPickBundleSrvId('');
     setPickBundleSrvSess('1');
+    setPickBundleSrvCustom(false);
     setPickBundleInvId('');
     setPickBundleInvQty('1');
     setPkgTierIdx(idx);
@@ -1283,6 +1285,7 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
                       onChange={(e) => {
                         const id = e.target.value;
                         setPickBundleSrvId(id);
+                        setPickBundleSrvCustom(false);
                         const found = catalog.find((c) => c.id === id);
                         if (found?.sessionTiers?.length) {
                           setPickBundleSrvSess(String(found.sessionTiers[0].sessions));
@@ -1307,9 +1310,6 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
                     {(() => {
                       const selectedSub = catalog.find((c) => c.id === pickBundleSrvId);
                       const subTiers = selectedSub?.sessionTiers ?? [];
-                      const isPreset = subTiers.some(
-                        (tr) => String(tr.sessions) === pickBundleSrvSess
-                      );
                       if (subTiers.length > 1) {
                         return (
                           <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
@@ -1317,11 +1317,12 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
                               className="select mono"
                               style={{ width: 92, padding: '0 6px' }}
                               title="Sessions"
-                              value={isPreset ? pickBundleSrvSess : '__custom__'}
+                              value={pickBundleSrvCustom ? '__custom__' : pickBundleSrvSess}
                               onChange={(e) => {
                                 if (e.target.value === '__custom__') {
-                                  setPickBundleSrvSess('10');
+                                  setPickBundleSrvCustom(true);
                                 } else {
+                                  setPickBundleSrvCustom(false);
                                   setPickBundleSrvSess(e.target.value);
                                 }
                               }}
@@ -1333,7 +1334,7 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
                               ))}
                               <option value="__custom__">{t('Custom')}</option>
                             </select>
-                            {!isPreset && (
+                            {pickBundleSrvCustom && (
                               <input
                                 type="number"
                                 min="1"
@@ -1341,6 +1342,7 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
                                 className="input mono"
                                 style={{ width: 58, padding: '0 6px', textAlign: 'center' }}
                                 title="Custom sessions"
+                                autoFocus
                                 value={pickBundleSrvSess}
                                 onChange={(e) => setPickBundleSrvSess(e.target.value)}
                               />
@@ -1374,6 +1376,7 @@ export function InventoryPage({ initialTab = 'inventory' }: InventoryPageProps) 
                         ]);
                         setPickBundleSrvId('');
                         setPickBundleSrvSess('1');
+                        setPickBundleSrvCustom(false);
                       }}
                     >
                       <Plus size={13} />

@@ -78,7 +78,7 @@ export interface IPatientService {
   listOverview(): Promise<PatientOverviewRow[]>;
   getDetailBundle(patientId: string): Promise<PatientDetailBundle | null>;
   create(
-    input: Omit<Patient, 'id' | 'code' | 'createdAt'>
+    input: Omit<Patient, 'id' | 'code' | 'createdAt'> & { createdAt?: string }
   ): Promise<Patient>;
   update(patientId: string, patch: Partial<Patient>): Promise<Patient>;
   togglePin(patientId: string): Promise<Patient>;

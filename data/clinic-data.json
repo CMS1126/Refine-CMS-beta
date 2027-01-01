@@ -427,6 +427,40 @@
   },
   "refine_mock_catalog_v2": [
     {
+      "name": "Hair medicine (1month supply)",
+      "category": "other",
+      "priceUsd": 0,
+      "sessionTiers": [
+        {
+          "sessions": 1,
+          "priceUsd": 0
+        }
+      ],
+      "bundledServices": [],
+      "bundledInventory": [],
+      "bundledServiceIds": [],
+      "bundledInventoryIds": [],
+      "active": true,
+      "id": "srv-1798816358703-2"
+    },
+    {
+      "name": "Meso-hair",
+      "category": "other",
+      "priceUsd": 0,
+      "sessionTiers": [
+        {
+          "sessions": 1,
+          "priceUsd": 0
+        }
+      ],
+      "bundledServices": [],
+      "bundledInventory": [],
+      "bundledServiceIds": [],
+      "bundledInventoryIds": [],
+      "active": true,
+      "id": "srv-1798816192326-1"
+    },
+    {
       "id": "srv-1",
       "name": "9D Face lift- 10",
       "active": true,
@@ -781,9 +815,31 @@
         },
         {
           "priceUsd": 1399,
-          "sessions": 5
+          "sessions": 5,
+          "bundledServices": [
+            {
+              "serviceId": "srv-59",
+              "sessions": 7
+            },
+            {
+              "serviceId": "srv-1798816192326-1",
+              "sessions": 8
+            },
+            {
+              "serviceId": "srv-44",
+              "sessions": 20
+            },
+            {
+              "serviceId": "srv-1798816358703-2",
+              "sessions": 5
+            }
+          ]
         }
-      ]
+      ],
+      "bundledServices": [],
+      "bundledInventory": [],
+      "bundledServiceIds": [],
+      "bundledInventoryIds": []
     },
     {
       "id": "srv-37",
@@ -1824,6 +1880,18 @@
     }
   ],
   "refine_mock_patients_v1": [
+    {
+      "name": "Merng Kosol",
+      "phone": "061888192",
+      "gender": "Male",
+      "allergies": [],
+      "isPackageMember": false,
+      "consentSigned": true,
+      "consentDate": "2026-11-18",
+      "id": "pat-1798816616798-934",
+      "code": "P0002",
+      "createdAt": "2027-01-01"
+    },
     {
       "name": "Test",
       "phone": "-",
