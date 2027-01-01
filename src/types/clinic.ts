@@ -115,6 +115,7 @@ export type AppointmentStatus =
   | 'checked_in'
   | 'in_treatment'
   | 'completed'
+  | 'rescheduled'
   | 'cancelled'
   | 'no_show';
 
@@ -133,6 +134,7 @@ export interface Appointment {
   providerId?: string;
   treatmentId?: string;
   status: AppointmentStatus;
+  rescheduledTo?: string;
   notes?: string;
   advanceReminderDate?: string;
 }

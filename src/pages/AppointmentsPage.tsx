@@ -36,9 +36,17 @@ const STATUS_META: Record<
   checked_in: { label: 'Checked in', badgeClass: 'badge-teal' },
   in_treatment: { label: 'In treatment', badgeClass: 'badge-purple' },
   completed: { label: 'Completed', badgeClass: 'badge-success' },
+  rescheduled: { label: 'Rescheduled', badgeClass: 'badge-info' },
   cancelled: { label: 'Cancelled', badgeClass: 'badge-danger' },
   no_show: { label: 'No-show', badgeClass: 'badge-warning' },
 };
+
+function formatApptStatus(apt: Appointment): string {
+  if (apt.status === 'rescheduled') {
+    return `Rescheduled to ${formatDateDdMmYyyy(apt.rescheduledTo ?? apt.date)}`;
+  }
+  return STATUS_META[apt.status].label;
+}
 
 const BUSINESS_HOURS = [
   '10:00', '11:00', '12:00', '13:00', '14:00',
@@ -79,8 +87,8 @@ export function AppointmentsPage() {
   const [catalog, setCatalog] = useState<ServiceItem[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const [viewMode, setViewMode] = useState<'list' | 'calendar'>('list');
-  const [calMode, setCalMode] = useState<'day' | 'week' | 'month'>('day');
+  const [viewMode, setViewMode] = useState<'list' | 'calendar'>('calendar');
+  const [calMode, setCalMode] = useState<'day' | 'week' | 'month'>('month');
   const [anchorDate, setAnchorDate] = useState(todayIso);
 
   // Filters
@@ -90,9 +98,14 @@ export function AppointmentsPage() {
   const [providerFilter, setProviderFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState<'all' | AppointmentStatus>('all');
 
-  // Notes Modal
+  // Notes / Details Modal
   const [notesAppt, setNotesAppt] = useState<Appointment | null>(null);
   const [notesText, setNotesText] = useState('');
+
+  // Reschedule Modal
+  const [rescheduleAppt, setRescheduleAppt] = useState<Appointment | null>(null);
+  const [reschedDate, setReschedDate] = useState(todayIso);
+  const [reschedTime, setReschedTime] = useState('10:00');
 
   // New Appointment Modal (Existing Patient vs New Patient toggle)
   const [newOpen, setNewOpen] = useState(false);
@@ -208,6 +221,35 @@ export function AppointmentsPage() {
     if (!notesAppt) return;
     await services.appointments.updateNotes(notesAppt.id, notesText);
     setNotesAppt(null);
+    await loadData();
+  };
+
+  const openRescheduleModal = (apt: Appointment) => {
+    setRescheduleAppt(apt);
+    setReschedDate(apt.date);
+    setReschedTime(apt.time);
+  };
+
+  const handleConfirmReschedule = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!rescheduleAppt || !reschedDate) return;
+    const updated = await services.appointments.reschedule(
+      rescheduleAppt.id,
+      reschedDate,
+      reschedTime
+    );
+    if (notesAppt?.id === rescheduleAppt.id) {
+      setNotesAppt(updated);
+    }
+    setRescheduleAppt(null);
+    await loadData();
+  };
+
+  const handleQuickStatus = async (apt: Appointment, status: AppointmentStatus) => {
+    const updated = await services.appointments.updateStatus(apt.id, status);
+    if (notesAppt?.id === apt.id) {
+      setNotesAppt(updated);
+    }
     await loadData();
   };
 
@@ -387,7 +429,7 @@ export function AppointmentsPage() {
                         </td>
                         <td>
                           <span className={`badge ${meta.badgeClass}`}>
-                            {meta.label}
+                            {formatApptStatus(apt)}
                           </span>
                         </td>
                         <td>
@@ -405,25 +447,39 @@ export function AppointmentsPage() {
                           </button>
                         </td>
                         <td>
-                          <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                            <select
-                              className="status-select"
-                              value={apt.status}
-                              onChange={async (e) => {
-                                await services.appointments.updateStatus(
-                                  apt.id,
-                                  e.target.value as AppointmentStatus
-                                );
-                                await loadData();
-                              }}
-                              aria-label={`Change status for ${apt.patientName}`}
+                          <div style={{ display: 'flex', gap: 4, alignItems: 'center', flexWrap: 'wrap' }}>
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              style={{ height: 28, padding: '0 8px', fontSize: 11.5 }}
+                              onClick={() => void handleQuickStatus(apt, 'checked_in')}
                             >
-                              {Object.entries(STATUS_META).map(([k, v]) => (
-                                <option key={k} value={k}>
-                                  {v.label}
-                                </option>
-                              ))}
-                            </select>
+                              Checked in
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              style={{ height: 28, padding: '0 8px', fontSize: 11.5 }}
+                              onClick={() => openRescheduleModal(apt)}
+                            >
+                              Reschedule
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              style={{ height: 28, padding: '0 8px', fontSize: 11.5 }}
+                              onClick={() => void handleQuickStatus(apt, 'no_show')}
+                            >
+                              No show
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              style={{ height: 28, padding: '0 8px', fontSize: 11.5, color: '#dc2626' }}
+                              onClick={() => void handleQuickStatus(apt, 'cancelled')}
+                            >
+                              Cancel
+                            </button>
                             <button
                               type="button"
                               className="btn btn-icon btn-sm"
@@ -574,23 +630,37 @@ export function AppointmentsPage() {
                     <div className="week-col-body">
                       {dayApts.map((apt) => {
                         const meta = STATUS_META[apt.status];
+                        const docName = apt.providerId ? staffMap[apt.providerId]?.name : undefined;
                         return (
                           <button
                             key={apt.id}
                             type="button"
-                            className="appt-chip"
+                            className={`appt-chip ${apt.status === 'booked' ? 'appt-chip-booked' : ''}`}
                             onClick={() => {
                               setNotesAppt(apt);
                               setNotesText(apt.notes ?? '');
                             }}
                           >
-                            <span className="mono" style={{ fontWeight: 600 }}>
-                              {apt.time}
-                            </span>
-                            <span>{apt.patientName}</span>
-                            <span className={`badge ${meta.badgeClass}`}>
-                              {meta.label}
-                            </span>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4, width: '100%' }}>
+                              <span className="mono" style={{ fontWeight: 700 }}>{apt.time}</span>
+                              <span className={`badge ${meta.badgeClass}`} style={{ fontSize: 10, padding: '1px 5px' }}>
+                                {formatApptStatus(apt)}
+                              </span>
+                            </div>
+                            <span style={{ fontWeight: 700 }}>{apt.patientName}</span>
+                            {apt.status === 'rescheduled' && (
+                              <div style={{ fontSize: 10, fontWeight: 700, color: '#1d4ed8' }}>
+                                {formatApptStatus(apt)}
+                              </div>
+                            )}
+                            {docName && (
+                              <span style={{ fontSize: 11, opacity: 0.85 }}>Dr: {docName}</span>
+                            )}
+                            {apt.notes && (
+                              <span style={{ fontSize: 10.5, opacity: 0.8, fontStyle: 'italic' }}>
+                                {apt.notes}
+                              </span>
+                            )}
                           </button>
                         );
                       })}
@@ -622,20 +692,39 @@ export function AppointmentsPage() {
                       className={`month-cell ${cell.outside ? 'outside' : ''}`}
                     >
                       <span className="month-day-num mono">{cell.day}</span>
-                      {dayApts.slice(0, 3).map((apt) => (
-                        <button
-                          key={apt.id}
-                          type="button"
-                          className="appt-chip"
-                          onClick={() => {
-                            setNotesAppt(apt);
-                            setNotesText(apt.notes ?? '');
-                          }}
-                        >
-                          <span className="mono">{apt.time}</span>{' '}
-                          {apt.patientName}
-                        </button>
-                      ))}
+                      {dayApts.slice(0, 3).map((apt) => {
+                        const docName = apt.providerId ? staffMap[apt.providerId]?.name : undefined;
+                        return (
+                          <button
+                            key={apt.id}
+                            type="button"
+                            className={`appt-chip ${apt.status === 'booked' ? 'appt-chip-booked' : ''}`}
+                            onClick={() => {
+                              setNotesAppt(apt);
+                              setNotesText(apt.notes ?? '');
+                            }}
+                          >
+                            <div style={{ fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', width: '100%' }}>
+                              <span className="mono">{apt.time}</span> · {apt.patientName}
+                            </div>
+                            {apt.status === 'rescheduled' && (
+                              <div style={{ fontSize: 10, fontWeight: 700, color: '#1d4ed8' }}>
+                                {formatApptStatus(apt)}
+                              </div>
+                            )}
+                            {docName && (
+                              <div style={{ fontSize: 10.5, opacity: 0.85, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', width: '100%' }}>
+                                {docName}
+                              </div>
+                            )}
+                            {apt.notes && (
+                              <div style={{ fontSize: 10.5, opacity: 0.8, fontStyle: 'italic', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', width: '100%' }}>
+                                {apt.notes}
+                              </div>
+                            )}
+                          </button>
+                        );
+                      })}
                       {dayApts.length > 3 && (
                         <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
                           +{dayApts.length - 3} more
@@ -878,10 +967,126 @@ export function AppointmentsPage() {
       <Modal
         open={Boolean(notesAppt)}
         onClose={() => setNotesAppt(null)}
-        title={`Appointment Notes · ${notesAppt?.patientName ?? ''}`}
+        title={`Appointment Details · ${notesAppt?.patientName ?? ''}`}
         subtitle={
           notesAppt
             ? `${formatDateDdMmYyyy(notesAppt.date)} at ${notesAppt.time}`
+            : undefined
+        }
+        size="md"
+        footer={
+          <>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => setNotesAppt(null)}
+            >
+              Close
+            </button>
+            <button type="submit" form="appt-notes-form" className="btn btn-blue">
+              Save Notes
+            </button>
+          </>
+        }
+      >
+        {notesAppt && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+                gap: 10,
+                padding: 12,
+                borderRadius: 10,
+                background: 'var(--bg-surface-subtle)',
+                border: '1px solid var(--border-color)',
+                fontSize: 13,
+              }}
+            >
+              <div>
+                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)' }}>PATIENT NAME</div>
+                <div style={{ fontWeight: 700, marginTop: 2 }}>{notesAppt.patientName}</div>
+              </div>
+              <div>
+                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)' }}>PHONE</div>
+                <div className="mono" style={{ fontWeight: 600, marginTop: 2 }}>{notesAppt.patientPhone}</div>
+              </div>
+              <div>
+                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)' }}>DATE &amp; TIME</div>
+                <div className="mono" style={{ fontWeight: 700, marginTop: 2 }}>
+                  {formatDateDdMmYyyy(notesAppt.date)} · {notesAppt.time}
+                </div>
+              </div>
+              <div>
+                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)' }}>DOCTOR / STAFF</div>
+                <div style={{ fontWeight: 600, marginTop: 2 }}>
+                  {notesAppt.providerId ? staffMap[notesAppt.providerId]?.name ?? 'Unassigned' : 'Unassigned'}
+                </div>
+              </div>
+              <div style={{ gridColumn: '1 / -1' }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)' }}>STATUS</div>
+                <div style={{ marginTop: 4 }}>
+                  <span className={`badge ${STATUS_META[notesAppt.status].badgeClass}`}>
+                    {formatApptStatus(notesAppt)}
+                  </span>
+                </div>
+              </div>
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => void handleQuickStatus(notesAppt, 'checked_in')}
+              >
+                Checked in
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => openRescheduleModal(notesAppt)}
+              >
+                Reschedule
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => void handleQuickStatus(notesAppt, 'no_show')}
+              >
+                No show
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm"
+                style={{ color: '#dc2626' }}
+                onClick={() => void handleQuickStatus(notesAppt, 'cancelled')}
+              >
+                Cancel
+              </button>
+            </div>
+            <form id="appt-notes-form" onSubmit={handleSaveNotes}>
+              <div className="form-group">
+                <label>Notes</label>
+                <textarea
+                  className="textarea"
+                  rows={3}
+                  value={notesText}
+                  onChange={(e) => setNotesText(e.target.value)}
+                  placeholder="Add appointment notes…"
+                />
+              </div>
+            </form>
+          </div>
+        )}
+      </Modal>
+
+      {/* Reschedule Appointment Modal */}
+      <Modal
+        open={Boolean(rescheduleAppt)}
+        onClose={() => setRescheduleAppt(null)}
+        title={`Reschedule Appointment · ${rescheduleAppt?.patientName ?? ''}`}
+        subtitle={
+          rescheduleAppt
+            ? `Current: ${formatDateDdMmYyyy(rescheduleAppt.date)} at ${rescheduleAppt.time}`
             : undefined
         }
         size="sm"
@@ -890,24 +1095,39 @@ export function AppointmentsPage() {
             <button
               type="button"
               className="btn"
-              onClick={() => setNotesAppt(null)}
+              onClick={() => setRescheduleAppt(null)}
             >
               Cancel
             </button>
-            <button type="submit" form="appt-notes-form" className="btn btn-blue">
-              Save Notes
+            <button type="submit" form="resched-appt-form" className="btn btn-primary">
+              Save Reschedule
             </button>
           </>
         }
       >
-        <form id="appt-notes-form" onSubmit={handleSaveNotes}>
-          <textarea
-            className="textarea"
-            rows={4}
-            value={notesText}
-            onChange={(e) => setNotesText(e.target.value)}
-            placeholder="Add appointment notes…"
-          />
+        <form
+          id="resched-appt-form"
+          onSubmit={handleConfirmReschedule}
+          style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
+        >
+          <div className="form-group">
+            <label>New Date *</label>
+            <DatePicker value={reschedDate} onChange={setReschedDate} />
+          </div>
+          <div className="form-group">
+            <label>New Time *</label>
+            <select
+              className="select"
+              value={reschedTime}
+              onChange={(e) => setReschedTime(e.target.value)}
+            >
+              {TIME_SLOTS.map((slot) => (
+                <option key={slot} value={slot}>
+                  {slot}
+                </option>
+              ))}
+            </select>
+          </div>
         </form>
       </Modal>
     </div>

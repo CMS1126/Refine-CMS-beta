@@ -450,7 +450,7 @@ export const mockPatientService: IPatientService = {
   async deductPackageSession(
     packageId: string,
     count = 1,
-    meta?: { deductedBy?: string; doctorName?: string; assistantName?: string }
+    meta?: { deductedBy?: string; doctorName?: string; assistantName?: string; date?: string }
   ): Promise<PatientPackage> {
     const pkg = mockPatientPackages.find((p) => p.id === packageId);
     if (!pkg) throw new Error(`Package ${packageId} not found`);
@@ -461,19 +461,77 @@ export const mockPatientService: IPatientService = {
       const timeHm = `${String(now.getHours()).padStart(2, '0')}:${String(
         now.getMinutes()
       ).padStart(2, '0')}`;
+      const deductDate = meta?.date || getTodayIso();
+      const dedId = nextId('ded');
+      const doctor = meta?.doctorName ?? pkg.doctorName;
+      const assistant = meta?.assistantName ?? pkg.assistantName;
+
       pkg.deductionHistory = [
         {
-          id: nextId('ded'),
-          date: getTodayIso(),
+          id: dedId,
+          date: deductDate,
           time: timeHm,
           sessionsDeducted: actualDeducted,
           remainingAfter: pkg.remainingSessions,
           deductedBy: meta?.deductedBy,
-          doctorName: meta?.doctorName ?? pkg.doctorName,
-          assistantName: meta?.assistantName ?? pkg.assistantName,
+          doctorName: doctor,
+          assistantName: assistant,
         },
         ...(pkg.deductionHistory ?? []),
       ];
+      saveMockList(STORAGE_KEYS.packages, mockPatientPackages);
+
+      // Sync deduction to patient's Treatment History
+      const arrowIdx = pkg.packageName.indexOf(' → ');
+      const pkgTitle = arrowIdx !== -1 ? pkg.packageName.slice(0, arrowIdx) : undefined;
+      const srvTitle = arrowIdx !== -1 ? pkg.packageName.slice(arrowIdx + 3) : pkg.packageName;
+      const noteParts: string[] = [];
+      if (pkgTitle) noteParts.push(`Package: ${pkgTitle}`);
+      if (assistant) noteParts.push(`Assistant: ${assistant}`);
+      mockTreatmentHistory.unshift({
+        id: `tr-${dedId}`,
+        patientId: pkg.patientId,
+        date: deductDate,
+        treatmentName: srvTitle,
+        providerName: doctor ?? meta?.deductedBy ?? 'Clinic Staff',
+        quantity: actualDeducted,
+        unitPriceUsd: 0,
+        discountUsd: 0,
+        totalUsd: 0,
+        notes: noteParts.length > 0 ? noteParts.join(' · ') : undefined,
+      });
+      saveMockList(STORAGE_KEYS.treatments, mockTreatmentHistory);
+    }
+    return {
+      ...pkg,
+      deductionHistory: pkg.deductionHistory ? [...pkg.deductionHistory] : undefined,
+    };
+  },
+
+  async restorePackageSession(
+    packageId: string,
+    count = 1
+  ): Promise<PatientPackage> {
+    const pkg = mockPatientPackages.find((p) => p.id === packageId);
+    if (!pkg) throw new Error(`Package ${packageId} not found`);
+    const maxCanRestore = Math.max(0, pkg.totalSessions - pkg.remainingSessions);
+    const actualRestored = Math.min(maxCanRestore, Math.max(0, count));
+    if (actualRestored > 0) {
+      pkg.remainingSessions = Math.min(pkg.totalSessions, pkg.remainingSessions + actualRestored);
+      if (pkg.deductionHistory && pkg.deductionHistory.length > 0) {
+        const latest = pkg.deductionHistory[0];
+        if (latest.sessionsDeducted <= actualRestored) {
+          pkg.deductionHistory.shift();
+          const trIdx = mockTreatmentHistory.findIndex((tr) => tr.id === `tr-${latest.id}`);
+          if (trIdx !== -1) {
+            mockTreatmentHistory.splice(trIdx, 1);
+            saveMockList(STORAGE_KEYS.treatments, mockTreatmentHistory);
+          }
+        } else {
+          latest.sessionsDeducted -= actualRestored;
+          latest.remainingAfter = pkg.remainingSessions;
+        }
+      }
       saveMockList(STORAGE_KEYS.packages, mockPatientPackages);
     }
     return {

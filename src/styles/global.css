@@ -618,6 +618,83 @@ textarea {
 }
 
 /* Clean print layout for Financial Statements & Invoices */
+@keyframes apptTickerScroll {
+  0% { transform: translateX(100%); }
+  100% { transform: translateX(-100%); }
+}
+
+.appt-ticker-bar {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  padding: 0 18px;
+  min-height: 32px;
+  background-color: #fef08a;
+  color: #713f12;
+  border-bottom: 1px solid #eab308;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+[data-theme='dark'] .appt-ticker-bar {
+  background-color: rgba(234, 179, 8, 0.2);
+  color: #fef08a;
+  border-bottom-color: rgba(234, 179, 8, 0.45);
+}
+
+.appt-ticker-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+  padding: 6px 12px 6px 0;
+  border-right: 1px solid rgba(113, 63, 18, 0.3);
+}
+
+[data-theme='dark'] .appt-ticker-label {
+  border-right-color: rgba(254, 240, 138, 0.35);
+}
+
+.appt-ticker-track {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  display: flex;
+  align-items: stretch;
+}
+
+.appt-ticker-content {
+  display: inline-flex;
+  align-items: stretch;
+  white-space: nowrap;
+  animation: apptTickerScroll 24s linear infinite;
+}
+
+.appt-ticker-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 18px;
+  border-right: 2px solid rgba(113, 63, 18, 0.35);
+}
+
+.appt-ticker-item:last-child {
+  border-right: none;
+}
+
+[data-theme='dark'] .appt-ticker-item {
+  border-right-color: rgba(254, 240, 138, 0.35);
+}
+
+.appt-ticker-bar:hover .appt-ticker-content {
+  animation-play-state: paused;
+}
+
 @media print {
   .print-only-container {
     display: block !important;

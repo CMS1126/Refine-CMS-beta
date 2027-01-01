@@ -57,6 +57,7 @@ export interface IAppointmentService {
   listByDate(dateIso: string): Promise<Appointment[]>;
   create(input: Omit<Appointment, 'id'>): Promise<Appointment>;
   updateStatus(id: string, status: AppointmentStatus): Promise<Appointment>;
+  reschedule(id: string, newDate: string, newTime?: string): Promise<Appointment>;
   updateNotes(id: string, notes: string): Promise<Appointment>;
   remove(id: string): Promise<void>;
 }
@@ -124,7 +125,11 @@ export interface IPatientService {
   deductPackageSession(
     packageId: string,
     count?: number,
-    meta?: { deductedBy?: string; doctorName?: string; assistantName?: string }
+    meta?: { deductedBy?: string; doctorName?: string; assistantName?: string; date?: string }
+  ): Promise<PatientPackage>;
+  restorePackageSession(
+    packageId: string,
+    count?: number
   ): Promise<PatientPackage>;
 }
 

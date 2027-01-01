@@ -141,6 +141,7 @@ export function PatientsPage() {
   const [sessionsPatient, setSessionsPatient] = useState<Patient | null>(null);
   const [sessionsList, setSessionsList] = useState<PatientPackage[]>([]);
   const [expandedSessionPkgId, setExpandedSessionPkgId] = useState<string | null>(null);
+  const [sessionDeductDates, setSessionDeductDates] = useState<Record<string, string>>({});
 
   // Share Modal
   const [shareTarget, setShareTarget] = useState<{
@@ -1628,7 +1629,7 @@ export function PatientsPage() {
         open={Boolean(sessionsPatient)}
         onClose={() => setSessionsPatient(null)}
         title={sessionsPatient ? `Sessions — ${sessionsPatient.name}` : 'Sessions'}
-        size="xl"
+        size="full"
         footer={
           <button type="button" className="btn" onClick={() => setSessionsPatient(null)}>
             {t('Close')}
@@ -1644,12 +1645,12 @@ export function PatientsPage() {
             <table className="table">
               <thead>
                 <tr>
-                  <th>{t('Date')}</th>
                   <th>{t('Package Name')}</th>
                   <th>{t('Service')}</th>
                   <th style={{ textAlign: 'center' }}>{t('Sessions Left')}</th>
                   <th>{t('Doctor')}</th>
                   <th>{t('Assistant')}</th>
+                  <th style={{ minWidth: 155 }}>{t('Date')}</th>
                   <th style={{ textAlign: 'right' }}>{t('Action')}</th>
                 </tr>
               </thead>
@@ -1664,9 +1665,6 @@ export function PatientsPage() {
                   return (
                     <Fragment key={pkg.id}>
                       <tr>
-                        <td className="mono" style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
-                          {formatDateDdMmYyyy(pkg.purchasedAt)}
-                        </td>
                         <td style={{ fontWeight: 600 }}>{pkgTitle}</td>
                         <td style={{ fontWeight: 600 }}>{srvTitle}</td>
                         <td style={{ textAlign: 'center' }}>
@@ -1743,7 +1741,20 @@ export function PatientsPage() {
                               )}
                           </select>
                         </td>
-                        <td style={{ textAlign: 'right' }}>
+                        <td>
+                          <div style={{ width: 148 }}>
+                            <DatePicker
+                              value={sessionDeductDates[pkg.id] ?? getTodayIso()}
+                              onChange={(val) =>
+                                setSessionDeductDates((prev) => ({
+                                  ...prev,
+                                  [pkg.id]: val,
+                                }))
+                              }
+                            />
+                          </div>
+                        </td>
+                        <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                           <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                             <button
                               type="button"
@@ -1760,13 +1771,33 @@ export function PatientsPage() {
                             </button>
                             <button
                               type="button"
+                              className="btn btn-sm"
+                              disabled={pkg.remainingSessions >= pkg.totalSessions}
+                              title="Add 1 session back (undo wrong deduction)"
+                              onClick={async () => {
+                                await services.patients.restorePackageSession(pkg.id, 1);
+                                if (sessionsPatient) {
+                                  const bundle = await services.patients.getDetailBundle(
+                                    sessionsPatient.id
+                                  );
+                                  setSessionsList(bundle?.packages ?? []);
+                                }
+                                showToast(`Restored +1 session to ${srvTitle}`);
+                              }}
+                            >
+                              +1
+                            </button>
+                            <button
+                              type="button"
                               className="btn btn-sm btn-blue"
                               disabled={pkg.remainingSessions <= 0}
                               onClick={async () => {
+                                const deductDate = sessionDeductDates[pkg.id] ?? getTodayIso();
                                 await services.patients.deductPackageSession(pkg.id, 1, {
                                   deductedBy: user?.name,
                                   doctorName: pkg.doctorName,
                                   assistantName: pkg.assistantName,
+                                  date: deductDate,
                                 });
                                 if (sessionsPatient) {
                                   const bundle = await services.patients.getDetailBundle(
@@ -1774,7 +1805,9 @@ export function PatientsPage() {
                                   );
                                   setSessionsList(bundle?.packages ?? []);
                                 }
-                                showToast(`Deducted 1 session from ${pkg.packageName}`);
+                                showToast(
+                                  `Deducted 1 session from ${srvTitle} (${formatDateDdMmYyyy(deductDate)})`
+                                );
                               }}
                             >
                               {t('-1 Deduct')}

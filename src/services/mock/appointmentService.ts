@@ -27,6 +27,7 @@ export const mockAppointmentService: IAppointmentService = {
     };
     mockAppointments.push(created);
     saveMockList(STORAGE_KEYS.appointments, mockAppointments);
+    window.dispatchEvent(new Event('appointments-updated'));
     return { ...created };
   },
 
@@ -40,6 +41,25 @@ export const mockAppointmentService: IAppointmentService = {
     }
     target.status = status;
     saveMockList(STORAGE_KEYS.appointments, mockAppointments);
+    window.dispatchEvent(new Event('appointments-updated'));
+    return { ...target };
+  },
+
+  async reschedule(
+    id: string,
+    newDate: string,
+    newTime?: string
+  ): Promise<Appointment> {
+    const target = mockAppointments.find((a) => a.id === id);
+    if (!target) {
+      throw new Error(`Appointment ${id} not found`);
+    }
+    target.date = newDate;
+    if (newTime) target.time = newTime;
+    target.status = 'rescheduled';
+    target.rescheduledTo = newDate;
+    saveMockList(STORAGE_KEYS.appointments, mockAppointments);
+    window.dispatchEvent(new Event('appointments-updated'));
     return { ...target };
   },
 
@@ -50,6 +70,7 @@ export const mockAppointmentService: IAppointmentService = {
     }
     target.notes = notes.trim() || undefined;
     saveMockList(STORAGE_KEYS.appointments, mockAppointments);
+    window.dispatchEvent(new Event('appointments-updated'));
     return { ...target };
   },
 
@@ -58,6 +79,7 @@ export const mockAppointmentService: IAppointmentService = {
     if (idx !== -1) {
       mockAppointments.splice(idx, 1);
       saveMockList(STORAGE_KEYS.appointments, mockAppointments);
+      window.dispatchEvent(new Event('appointments-updated'));
     }
   },
 };

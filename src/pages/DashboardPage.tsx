@@ -35,6 +35,7 @@ const STATUS_META: Record<
   checked_in: { label: 'Checked in', badgeClass: 'badge-teal' },
   in_treatment: { label: 'In treatment', badgeClass: 'badge-purple' },
   completed: { label: 'Completed', badgeClass: 'badge-success' },
+  rescheduled: { label: 'Rescheduled', badgeClass: 'badge-info' },
   cancelled: { label: 'Cancelled', badgeClass: 'badge-danger' },
   no_show: { label: 'No-show', badgeClass: 'badge-warning' },
 };
