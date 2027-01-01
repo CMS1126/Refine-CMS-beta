@@ -3,6 +3,7 @@ import {
   CalendarDays,
   ClipboardList,
   CreditCard,
+  Crown,
   LayoutDashboard,
   Settings,
   Sparkles,
@@ -26,6 +27,7 @@ const NAV_ITEMS = [
   { to: '/inventory-management', label: 'Inventory', icon: ClipboardList },
   { to: '/reports', label: 'Reports', icon: BarChart3 },
   { to: '/hr', label: 'HR', icon: Users },
+  { to: '/subscription', label: 'Subscription', icon: Crown },
   { to: '/settings', label: 'Settings', icon: Settings },
 ];
 

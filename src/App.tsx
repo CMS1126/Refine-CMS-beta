@@ -15,6 +15,8 @@ import { PatientsPage } from './pages/PatientsPage';
 import { ReportsPage } from './pages/ReportsPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { StaffPage } from './pages/StaffPage';
+import { SubscriptionCheckoutPage } from './pages/SubscriptionCheckoutPage';
+import { SubscriptionPage } from './pages/SubscriptionPage';
 import { checkDomainLicense, type DomainLicenseStatus } from './services/licenseService';
 
 function AppRoutes() {
@@ -66,6 +68,8 @@ function AppRoutes() {
         <Route path="/inventory-management" element={<InventoryManagementPage />} />
         <Route path="/inventory-management/:id" element={<InventoryManagementPage />} />
         <Route path="/reports" element={<ReportsPage />} />
+        <Route path="/subscription" element={<SubscriptionPage />} />
+        <Route path="/subscription/checkout/:planId" element={<SubscriptionCheckoutPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

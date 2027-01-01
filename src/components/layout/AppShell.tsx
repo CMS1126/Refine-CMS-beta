@@ -13,6 +13,7 @@ const ROUTE_TITLES: Record<string, string> = {
   '/inventory-management': 'Inventory Management',
   '/reports': 'Reports',
   '/hr': 'HR',
+  '/subscription': 'Subscription',
   '/settings': 'Settings',
 };
 
@@ -22,6 +23,7 @@ export function AppShell() {
   let title = ROUTE_TITLES[pathname] ?? 'Refine Aesthetics';
   if (pathname.startsWith('/patient/')) title = 'Patient Details';
   else if (pathname.startsWith('/inventory-management/')) title = 'Product Details';
+  else if (pathname.startsWith('/subscription/checkout/')) title = 'Subscription Checkout';
   else if (pathname.startsWith('/staff/') && pathname.endsWith('/performance')) {
     title = 'Staff Performance';
   }

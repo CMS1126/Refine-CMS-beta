@@ -418,6 +418,8 @@ export const KM_TRANSLATIONS: Record<string, string> = {
   'Laboratory': 'មន្ទីរពិសោធន៍ (Lab)',
   'Save Lab Order': 'រក្សាទុកសំណើពិនិត្យឈាម',
   'Saved Lab Orders': 'ប្រវត្តិសំណើពិនិត្យឈាម',
+  'Subscription': 'ការជាវ (Subscription)',
+  'Subscription Plans': 'គម្រោងការជាវ',
   'Restock History': 'ប្រវត្តិបញ្ចូលស្តុក',
   'No restock history recorded yet.': 'មិនទាន់មានប្រវត្តិបញ្ចូលស្តុកនៅឡើយទេ។',
   'All Subcategories': 'គ្រប់ប្រភេទរង',
